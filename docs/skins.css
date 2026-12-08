@@ -1,0 +1,30 @@
+/* Skiny = sady CSS proměnných. Klíč odpovídá shop_items.data->>'key'.
+   Výchozí vzhled (bez skinu) je v style.css a je vždy světlý; tmavé jsou jen skiny night, cosmos, gold.
+   Selektor [data-skin] funguje na <html> i na náhledech v obchodě. */
+[data-skin="night"]  { --bg:#10131a; --card:#1a1f2b; --text:#e6e9f2; --muted:#9aa3b8; --line:#2a3141; --accent:#5b9cff; --accent-text:#08101f; --p1:#ff6b6b; --p2:#ffb454; --p3:#4cc38a; color-scheme: dark; }
+[data-skin="forest"] { --bg:#eef5ec; --card:#fbfdfa; --text:#1c2a1f; --muted:#5f7564; --line:#d3e3d0; --accent:#2f7d4f; --accent-text:#fff; --p1:#c8452f; --p2:#d9902a; --p3:#2f7d4f; color-scheme: light; }
+[data-skin="ocean"]  { --bg:#e9f6f8; --card:#fbfeff; --text:#12303a; --muted:#587783; --line:#cde6ec; --accent:#0e8fa6; --accent-text:#fff; --p1:#d9473f; --p2:#e39a2d; --p3:#1f9c78; color-scheme: light; }
+[data-skin="sakura"] { --bg:#fff0f4; --card:#ffffff; --text:#3a1f2a; --muted:#8c6674; --line:#f6d5de; --accent:#d9467a; --accent-text:#fff; --p1:#d62b4b; --p2:#e8923a; --p3:#4a9d78; color-scheme: light; }
+[data-skin="sunset"] { --bg:#fff2e6; --card:#fffaf5; --text:#3a2118; --muted:#8a6552; --line:#f6dcc6; --accent:#e5622d; --accent-text:#fff; --p1:#c9302c; --p2:#e8a020; --p3:#6a8f3a; color-scheme: light; }
+[data-skin="cosmos"] { --bg:#0b0a1a; --card:#16142e; --text:#ece9ff; --muted:#9a96c8; --line:#2b2760; --accent:#c04bff; --accent-text:#12041f; --p1:#ff4d8d; --p2:#ffd23f; --p3:#3df5c1; color-scheme: dark; }
+[data-skin="gold"]   { --bg:#141210; --card:#1f1b16; --text:#f3ead8; --muted:#b0a38a; --line:#3a3226; --accent:#e0b04a; --accent-text:#1a1305; --p1:#e5654d; --p2:#e0b04a; --p3:#7fb77e; color-scheme: dark; }
+
+/* Obchod */
+.shop-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
+.shop-balance { font-size: 1.3rem; font-weight: 700; }
+.shop-streak { margin: 0 0 .75rem; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; }
+.shop-item { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem; display: flex; flex-direction: column; gap: .4rem; }
+.shop-item.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.shop-item h3 { margin: 0; font-size: 1rem; }
+.shop-item .desc { font-size: .8rem; color: var(--muted); flex: 1; }
+.shop-item button { width: 100%; }
+.shop-item .need { font-size: .8rem; color: var(--muted); text-align: center; }
+.skin-preview { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: .5rem; display: flex; flex-direction: column; gap: .3rem; }
+.skin-preview .bar { height: .5rem; width: 50%; border-radius: 4px; background: var(--accent); }
+.skin-preview .line { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--p1); border-radius: 6px; padding: .15rem .35rem; font-size: .75rem; }
+.skin-preview .line.b { border-left-color: var(--p3); }
+
+/* Tmavý režim pro roli dozoru (zdarma, bez obchodu). Nastavuje app.js jako <html data-theme="dark">. */
+html[data-theme="dark"] { --bg:#10131a; --card:#1a1f2b; --text:#e6e9f2; --muted:#9aa3b8; --line:#2a3141; --accent:#5b9cff; --accent-text:#08101f; --p1:#ff6b6b; --p2:#ffb454; --p3:#4cc38a; --danger:#ff6b6b; color-scheme: dark; }
+html[data-theme="dark"] .note { background: #3a3014; color: #f0dfa5; }

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Diář</title>
+  <meta name="theme-color" content="#6d4aff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Diář">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="push.css">
+  <link rel="stylesheet" href="skins.css">
+  <link rel="stylesheet" href="account.css">
+  <script>try{var t=localStorage.getItem('diar-theme');if(t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}catch(e){}</script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Diář</h1>
+    <span id="credits" class="credits" hidden title="Kredity – otevřít obchod" role="button" tabindex="0">⭐ <b>0</b></span>
+  </header>
+
+  <!-- Přihlášení -->
+  <main id="view-login" class="view" hidden>
+    <form id="login-form" class="card">
+      <h2>Přihlášení</h2>
+      <label>E-mail <input type="email" name="email" autocomplete="username" required></label>
+      <label>Heslo <input type="password" name="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary">Přihlásit</button>
+      <p id="login-error" class="error" hidden></p>
+    </form>
+  </main>
+
+  <!-- Úkoly -->
+  <main id="view-tasks" class="view" hidden>
+    <div id="offline-note" class="note" hidden>Jsi offline – zobrazuji poslední uložený stav, změny teď nejdou uložit.</div>
+    <ul id="task-list" class="task-list"></ul>
+    <p id="task-empty" class="empty" hidden>Žádné otevřené úkoly 🎉</p>
+    <button id="toggle-done" class="link" type="button">Zobrazit splněné</button>
+    <ul id="done-list" class="task-list done" hidden></ul>
+    <button id="add-task" class="fab" type="button" aria-label="Přidat úkol">+</button>
+  </main>
+
+  <!-- Dozor -->
+  <main id="view-supervise" class="view" hidden>
+    <div id="supervise-content"></div>
+  </main>
+
+  <!-- Admin -->
+  <main id="view-admin" class="view" hidden>
+    <div id="admin-content"></div>
+  </main>
+
+  <!-- Obchod -->
+  <main id="view-shop" class="view" hidden>
+    <div id="shop-content"></div>
+  </main>
+
+  <!-- Nastavení -->
+  <main id="view-settings" class="view" hidden>
+    <section class="card">
+      <h2>Profil</h2>
+      <form id="profile-form" class="row">
+        <label class="grow">Jméno <input name="display_name" maxlength="50"></label>
+        <button type="submit">Uložit</button>
+      </form>
+      <p class="muted" id="profile-email"></p>
+    </section>
+
+    <section class="card" id="theme-section" hidden>
+      <h2>Vzhled</h2>
+      <form id="theme-form">
+        <label class="radio"><input type="radio" name="theme" value="light"><span><b>Světlý</b></span></label>
+        <label class="radio"><input type="radio" name="theme" value="dark"><span><b>Tmavý</b></span></label>
+        <label class="radio"><input type="radio" name="theme" value="auto"><span><b>Podle systému</b></span></label>
+      </form>
+      <p class="muted small">Platí jen na tomto zařízení.</p>
+    </section>
+
+    <section class="card" id="share-section" hidden>
+      <h2>Sdílení s dozorem</h2>
+      <div id="share-list"></div>
+    </section>
+
+    <section class="card">
+      <h2>Upozornění</h2>
+      <div id="push-box"></div>
+      <form id="notif-prefs" class="notif-prefs">
+        <label class="inline"><input type="checkbox" name="quiet"> Tichý režim (bez zvuku a vibrací)</label>
+        <label class="inline">Tlačítko Odložit o
+          <select name="snooze">
+            <option value="10">10 min</option><option value="30">30 min</option>
+            <option value="60">1 h</option><option value="180">3 h</option>
+          </select>
+        </label>
+        <p class="muted small">Tichý režim a tlačítka fungují hlavně v Chrome/Edge; na iPhonu zvuk řídí Nastavení → Oznámení → Diář. Na iPhonu se po klepnutí na upozornění otevře nabídka odložení.</p>
+      </form>
+    </section>
+
+    <section class="card" id="install-hint">
+      <h2>Instalace</h2>
+      <p class="muted"><b>iPhone:</b> Safari → Sdílet → Přidat na plochu.<br>
+      <b>Mac:</b> Safari → Soubor → Přidat do Docku, nebo Chrome → ikona instalace v adresním řádku.<br>
+      <b>Windows:</b> Edge/Chrome → ikona instalace v adresním řádku.</p>
+    </section>
+
+    <button id="logout" type="button" class="danger">Odhlásit</button>
+  </main>
+
+  <nav id="tabbar" class="tabbar" hidden>
+    <button data-view="tasks" id="tab-tasks" class="active">📝<span>Úkoly</span></button>
+    <button data-view="supervise" id="tab-supervise" hidden>👀<span>Dozor</span></button>
+    <button data-view="admin" id="tab-admin" hidden>🔑<span>Admin</span></button>
+    <button data-view="shop" id="tab-shop">🛍️<span>Obchod</span></button>
+    <button data-view="settings">⚙️<span>Nastavení</span></button>
+  </nav>
+
+  <!-- Formulář úkolu -->
+  <dialog id="task-dialog">
+    <form id="task-form" method="dialog">
+      <h2 id="task-dialog-title">Nový úkol</h2>
+      <label>Co je potřeba udělat <input name="title" maxlength="200" required></label>
+      <label>Poznámka <textarea name="note" rows="3" maxlength="5000"></textarea></label>
+      <div class="row">
+        <label class="grow">Termín <input type="datetime-local" name="due_at"></label>
+        <label>Priorita
+          <select name="priority">
+            <option value="1">Vysoká</option>
+            <option value="2" selected>Střední</option>
+            <option value="3">Nízká</option>
+          </select>
+        </label>
+      </div>
+      <fieldset>
+        <legend><label class="inline"><input type="checkbox" name="remind_enabled" checked> Upozornit mě</label></legend>
+        <div id="remind-box">
+          <p class="muted small">Před termínem (předběžné upozornění je jemnější, hlavní nech „v čase termínu“):</p>
+          <div class="chips" id="offset-chips"></div>
+          <div class="row">
+            <input type="number" min="1" max="999" id="custom-offset-value" placeholder="vlastní" class="narrow">
+            <select id="custom-offset-unit">
+              <option value="1">min</option>
+              <option value="60">hod</option>
+              <option value="1440">dní</option>
+            </select>
+            <button type="button" id="add-offset">Přidat</button>
+          </div>
+          <p class="muted small">V konkrétní čas:</p>
+          <ul id="time-list" class="time-list"></ul>
+          <div class="row">
+            <input type="datetime-local" id="custom-time" class="grow">
+            <button type="button" id="add-time">Přidat</button>
+          </div>
+        </div>
+      </fieldset>
+      <p id="task-error" class="error" hidden></p>
+      <div class="row actions">
+        <button type="button" id="delete-task" class="danger" hidden>Smazat</button>
+        <span class="grow"></span>
+        <button type="button" id="cancel-task">Zrušit</button>
+        <button type="submit" class="primary">Uložit</button>
+      </div>
+    </form>
+  </dialog>
+
+ <dialog id="snooze-dialog">
+    <h2 id="snooze-title"></h2>
+    <p class="muted small">Odložit upozornění o:</p>
+    <div class="chips" id="snooze-opts"></div>
+    <div class="row actions">
+      <button type="button" id="snooze-done" class="primary">✓ Hotovo</button>
+      <span class="grow"></span>
+      <button type="button" id="snooze-close">Zavřít</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>

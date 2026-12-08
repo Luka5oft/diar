@@ -1,0 +1,91 @@
+/* Kategorie, štítky, filtr a podúkoly. Barvy kategorií: klíč c1–c10 → --cat.
+   Světlá paleta má ≥ 3:1 vůči bílé/světlým kartám, tmavá (Noční, Kosmos, Zlato, tmavý režim)
+   ≥ 3:1 vůči tmavým kartám. Význam barvy se nikdy nenese jen barvou: vždy je u ní název. */
+:root {
+  --cat-c1: #d6336c; --cat-c2: #d9480f; --cat-c3: #a67c00; --cat-c4: #2b8a3e; --cat-c5: #0b7285;
+  --cat-c6: #1c7ed6; --cat-c7: #5f3dc4; --cat-c8: #9c36b5; --cat-c9: #8a5a2b; --cat-c10: #495057;
+}
+[data-skin="night"], [data-skin="cosmos"], [data-skin="gold"], html[data-theme="dark"] {
+  --cat-c1: #ff7aa8; --cat-c2: #ff9a4d; --cat-c3: #f2c94c; --cat-c4: #5fd37a; --cat-c5: #4dd0e1;
+  --cat-c6: #6cb2ff; --cat-c7: #a78bfa; --cat-c8: #d68bf0; --cat-c9: #d8a874; --cat-c10: #aab4c0;
+}
+[data-cat="c1"] { --cat: var(--cat-c1); } [data-cat="c2"] { --cat: var(--cat-c2); }
+[data-cat="c3"] { --cat: var(--cat-c3); } [data-cat="c4"] { --cat: var(--cat-c4); }
+[data-cat="c5"] { --cat: var(--cat-c5); } [data-cat="c6"] { --cat: var(--cat-c6); }
+[data-cat="c7"] { --cat: var(--cat-c7); } [data-cat="c8"] { --cat: var(--cat-c8); }
+[data-cat="c9"] { --cat: var(--cat-c9); } [data-cat="c10"] { --cat: var(--cat-c10); }
+
+/* úkol v seznamu: pruh vpravo (vlevo zůstává priorita) */
+.task[data-cat] { box-shadow: inset -5px 0 0 var(--cat); }
+.pj[data-cat] { box-shadow: inset -5px 0 0 var(--cat); border-radius: 8px; }
+.cat-chip { display: inline-flex; align-items: center; gap: .3rem; color: var(--text); font-size: .8rem; line-height: 1.5; padding: 0 .5rem 0 .35rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); max-width: 100%; overflow-wrap: anywhere; }
+.cat-chip i, .cat-filter .chip i, .cat-dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--cat); flex: 0 0 auto; display: inline-block; }
+
+/* kalendář: tečka v barvě kategorie */
+.dot[data-cat]:not(.dn):not(.dp) { background: var(--cat); }
+.dot.dp[data-cat] { border-color: var(--cat); }
+
+/* filtr */
+.cat-filter-wrap { margin: 0 0 .6rem; }
+.cat-filter { display: flex; gap: .4rem; overflow-x: auto; padding: .1rem 0 .3rem; margin: 0; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.cat-filter.sub { padding-top: 0; }
+.cat-filter .chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .35rem; min-height: 36px; white-space: nowrap; }
+.cat-filter.sub .chip { font-size: .8rem; }
+.cat-filter .chip.on i { box-shadow: 0 0 0 2px var(--accent-text); }
+
+/* nastavení + dialog kategorie */
+.cat-list { list-style: none; margin: 0 0 .6rem; padding: 0; }
+.cat-row, .cat-label-row { width: 100%; display: flex; align-items: center; gap: .6rem; min-height: 48px; padding: .4rem .6rem; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: .35rem; }
+.cat-row .cat-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.cat-row .cat-lvl { flex: 0 0 auto; }
+.cat-dot { width: 1rem; height: 1rem; }
+.cat-note { margin-top: .6rem; }
+.cat-label-list { list-style: none; margin: 0 0 .5rem; padding: 0; }
+.cat-label-row { flex-direction: column; align-items: flex-start; gap: .1rem; }
+.cat-label-row .muted { overflow-wrap: anywhere; }
+#cat-dialog h3 { font-size: 1rem; margin: .75rem 0 .4rem; }
+.pal-row { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sw { position: relative; display: inline-block; margin: 0; width: 44px; height: 44px; }
+.sw input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.sw span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--cat); color: transparent; font-weight: 700; border: 3px solid var(--card); box-shadow: 0 0 0 1px var(--line); }
+.sw input:checked + span { color: var(--card); box-shadow: 0 0 0 3px var(--text); }
+.sw input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cat-seen { margin: .4rem 0 0; font-size: .9rem; font-weight: 600; color: var(--text); }
+.cat-new { align-self: flex-end; margin-bottom: .75rem; white-space: nowrap; }
+.cat-hint { margin: -.4rem 0 .6rem; }
+#cat-dialog fieldset, #cat-dialog label.radio { overflow-wrap: anywhere; }
+
+/* podúkoly v seznamu */
+.subs { margin-top: .4rem; }
+.subs-toggle { display: inline-flex; align-items: center; gap: .3rem; min-height: 36px; padding: .15rem .6rem; font-size: .85rem; border-radius: 999px; }
+.subs-toggle.ro { border: 1px solid var(--line); color: var(--muted); }
+.subs-toggle .chev { display: inline-block; transition: transform .15s; }
+.subs.open .subs-toggle .chev { transform: rotate(90deg); }
+.subs-bar { height: 4px; background: var(--line); border-radius: 2px; margin: .3rem 0 .2rem; overflow: hidden; }
+.subs-bar i { display: block; height: 100%; background: var(--p3); }
+.subs-list { display: none; list-style: none; margin: .2rem 0 0; padding: 0; }
+.subs.open .subs-list { display: block; }
+.sub-row { margin: 0; }
+.sub-btn, .sub-row.ro { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 44px; padding: .2rem .3rem; text-align: left; background: transparent; border: 0; border-radius: 8px; color: var(--text); }
+.sub-row.ro { min-height: 32px; }
+.sub-box { flex: 0 0 auto; width: 24px; height: 24px; border: 2px solid var(--muted); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: .9rem; line-height: 1; }
+.sub-row.on .sub-box { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.sub-row.on .sub-t { text-decoration: line-through; color: var(--muted); }
+.sub-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.subs-finish { width: 100%; margin-top: .4rem; min-height: 44px; }
+.subs-convert { font-size: .85rem; min-height: 36px; }
+
+/* editor podúkolů v dialogu úkolu */
+.sub-box-wrap { margin-bottom: .75rem; }
+.sub-box-wrap > label { margin-bottom: .3rem; }
+.sub-edit-list { list-style: none; margin: .4rem 0 0; padding: 0; }
+.sub-edit-list li { display: flex; align-items: center; gap: .25rem; margin-bottom: .3rem; }
+.sub-edit-list .sub-title { flex: 1 1 auto; min-width: 0; margin: 0; }
+.sub-edit-list button { min-width: 36px; min-height: 40px; padding: 0 .3rem; }
+.sub-box-btn { width: 40px; flex: 0 0 40px; border-radius: 8px; }
+.sub-box-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+#sub-from-note { margin-top: .3rem; }
+
+@media (max-width: 380px) {
+  .cat-row .cat-lvl { display: none; }
+}
