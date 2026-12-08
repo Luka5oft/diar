@@ -1,7 +1,7 @@
 // Kalendář (měsíc / týden) v pohledu dozoru – jen k prohlížení.
 // Data jsou z rpc supervised_tasks, takže se řídí sdílením: u 'status' bez názvů a poznámek.
 import { catData } from './categories.js';
-import { projectNext, DAYS, fmtMonth, fmtDayLong, fmtShort, fmtTime, ymd, startOfDay, addDays, isoDow, mondayOf } from './calendar.js';
+import { overdueHtml, projectNext, DAYS, fmtMonth, fmtDayLong, fmtShort, fmtTime, ymd, startOfDay, addDays, isoDow, mondayOf } from './calendar.js';
 
 // Zvolený režim a pozice kalendáře se pamatují (paměť + localStorage), aby je překreslení
 // Dozoru (obnova dat, návrat do aplikace) nevrátilo na Seznam.
@@ -97,7 +97,7 @@ export function decorateSupCal(box, byOwner, taskItemHtml) {
         body = Array.from({ length: 7 }, (_, i) => { const k = ymd(addDays(start, i)); return dayHtml(k, map.get(k) ?? []); }).join('');
       }
       cal.innerHTML = `<div class="cal-bar"><button type="button" data-n="-1" aria-label="Předchozí">‹</button><h2>${esc(title)}</h2><button type="button" data-n="1" aria-label="Další">›</button></div>
-        <div class="cal-bar2"><span class="muted small">Jen náhled</span><button type="button" data-n="0">Dnes</button></div>${body}`;
+        <div class="cal-bar2"><span class="muted small">Jen náhled</span><button type="button" data-n="0">Dnes</button></div>${overdueHtml(tasks, !!st.od, taskItemHtml, true)}${body}`;
     };
 
     seg.addEventListener('click', (e) => {
@@ -107,6 +107,7 @@ export function decorateSupCal(box, byOwner, taskItemHtml) {
     cal.addEventListener('click', (e) => {
       const cell = e.target.closest('.cal-cell');
       if (cell) { st.selected = cell.dataset.day; render(); return; }
+      if (e.target.closest('[data-od]')) { st.od = !st.od; render(); return; }
       const n = e.target.closest('button[data-n]'); if (!n) return;
       const dir = Number(n.dataset.n), c = st.cursor;
       if (dir === 0) { st.cursor = startOfDay(new Date()); st.selected = ymd(new Date()); }

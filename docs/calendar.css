@@ -44,3 +44,9 @@
   .cal-cell { min-height: 50px; }
   .tabbar button span { font-size: .68rem; }
 }
+
+/* Pruh „Po termínu“ nad kalendářem – klidný, rozbalovací */
+.cal-overdue { margin: 0 0 .75rem; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--p1) 8%, var(--card)); overflow: hidden; }
+.cal-overdue .od-toggle { width: 100%; min-height: 44px; display: flex; align-items: center; gap: .4rem; justify-content: flex-start; border: 0; border-radius: 0; background: transparent; text-align: left; }
+.cal-overdue .od-arrow { margin-left: auto; color: var(--muted); }
+.cal-overdue .task-list { padding: 0 .5rem .5rem; margin: 0; }

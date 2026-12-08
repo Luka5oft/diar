@@ -43,8 +43,21 @@ export function projectNext(due, t) {
   return null;
 }
 
+// Pruh „Po termínu“ nad kalendářem: počet + po klepnutí seznam zmeškaných otevřených úkolů
+// (nejstarší první). Sdílí Bára i Dozor; Dozor dostává už vyfiltrovaná data ze sdílení.
+export function overdueHtml(tasks, isOpen, taskItemHtml, readonly) {
+  const now = Date.now();
+  const late = tasks.filter((t) => t.status === 'open' && t.due_at && new Date(t.due_at) < now)
+    .sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  if (!late.length) return '';
+  return `<div class="cal-overdue">
+    <button type="button" class="od-toggle" data-od aria-expanded="${isOpen}">⚠️ Po termínu: <b>${late.length}</b><span class="od-arrow" aria-hidden="true">${isOpen ? '▴' : '▾'}</span></button>
+    ${isOpen ? `<ul class="task-list">${late.map((t) => taskItemHtml(t, { readonly })).join('')}</ul>` : ''}
+  </div>`;
+}
+
 export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml, openTaskDialog, toggleDone }) {
-  const cal = { mode: 'month', cursor: startOfDay(new Date()), selected: ymd(new Date()) };
+  const cal = { od: false, mode: 'month', cursor: startOfDay(new Date()), selected: ymd(new Date()) };
 
   // ------------------------------------------------------------ vložení do stránky
   const css = document.createElement('link');
@@ -66,6 +79,7 @@ export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml,
         </div>
         <button type="button" id="cal-today">Dnes</button>
       </div>
+      <div id="cal-overdue"></div>
       <div id="cal-body"></div>
     </main>`);
 
@@ -257,6 +271,7 @@ export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml,
     $$('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === cal.mode));
     const box = $('#cal-body');
     if (cal.mode === 'month') renderMonth(box); else renderWeek(box);
+    $('#cal-overdue').innerHTML = overdueHtml(state.tasks.filter(passes), cal.od, taskItemHtml, false);
   }
 
   // ------------------------------------------------------------ události
@@ -277,6 +292,22 @@ export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml,
     render();
   });
 
+  function onTaskClick(e) {
+    const li = e.target.closest('li.task:not(.planned)');
+    if (!li) return;
+    if (e.target.closest('.check')) toggleDone(li.dataset.id);
+    else if (e.target.closest('.body')) openTaskDialog(state.tasks.find((t) => t.id === li.dataset.id));
+  }
+  function onTaskKey(e) {
+    if (e.key !== 'Enter') return;
+    const li = e.target.closest('li.task:not(.planned)');
+    if (li && e.target.closest('.body')) openTaskDialog(state.tasks.find((t) => t.id === li.dataset.id));
+  }
+  $('#cal-overdue').addEventListener('click', (e) => {
+    if (e.target.closest('[data-od]')) { cal.od = !cal.od; render(); return; }
+    onTaskClick(e);
+  });
+  $('#cal-overdue').addEventListener('keydown', onTaskKey);
   $('#cal-body').addEventListener('click', (e) => {
     const cell = e.target.closest('.cal-cell');
     if (cell) { cal.selected = cell.dataset.day; render(); return; }
@@ -288,16 +319,9 @@ export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml,
       openTaskDialog(null, { due_at: d.toISOString() });
       return;
     }
-    const li = e.target.closest('li.task:not(.planned)');
-    if (!li) return;
-    if (e.target.closest('.check')) toggleDone(li.dataset.id);
-    else if (e.target.closest('.body')) openTaskDialog(state.tasks.find((t) => t.id === li.dataset.id));
+    onTaskClick(e);
   });
-  $('#cal-body').addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    const li = e.target.closest('li.task:not(.planned)');
-    if (li && e.target.closest('.body')) openTaskDialog(state.tasks.find((t) => t.id === li.dataset.id));
-  });
+  $('#cal-body').addEventListener('keydown', onTaskKey);
 
   syncRecurUi();
   return { render, fillRecurrence, readRecurrence, askDelete, nextInfo };
