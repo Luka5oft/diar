@@ -75,14 +75,12 @@ function toLocalInput(iso) {
 }
 const fromLocalInput = (v) => (v ? new Date(v).toISOString() : null);
 
-// Řazení: podle dne termínu (zmeškané navrchu), v rámci dne priorita, pak čas. Bez termínu na konec.
-const dayKey = (iso) => { const d = new Date(iso); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+// Řazení: podle celého termínu (den i čas), při stejném čase priorita (1 = vysoká první). Zmeškané navrchu (mají nejstarší termín), bez termínu na konec.
 function sortTasks(list) {
   return [...list].sort((a, b) =>
     (a.due_at ? 0 : 1) - (b.due_at ? 0 : 1)
-    || (a.due_at && b.due_at ? dayKey(a.due_at) - dayKey(b.due_at) : 0)
-    || a.priority - b.priority
     || (a.due_at && b.due_at ? new Date(a.due_at) - new Date(b.due_at) : 0)
+    || a.priority - b.priority
     || new Date(a.created_at ?? 0) - new Date(b.created_at ?? 0));
 }
 

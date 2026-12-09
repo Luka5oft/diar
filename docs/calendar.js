@@ -48,7 +48,7 @@ export function projectNext(due, t) {
 export function overdueHtml(tasks, isOpen, taskItemHtml, readonly) {
   const now = Date.now();
   const late = tasks.filter((t) => t.status === 'open' && t.due_at && new Date(t.due_at) < now)
-    .sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+    .sort((a, b) => new Date(a.due_at) - new Date(b.due_at) || a.priority - b.priority);
   if (!late.length) return '';
   return `<div class="cal-overdue">
     <button type="button" class="od-toggle" data-od aria-expanded="${isOpen}">⚠️ Po termínu: <b>${late.length}</b><span class="od-arrow" aria-hidden="true">${isOpen ? '▴' : '▾'}</span></button>
@@ -202,7 +202,7 @@ export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml,
       }
     }
     for (const list of map.values()) {
-      list.sort((a, b) => new Date(a.at ?? a.t.due_at) - new Date(b.at ?? b.t.due_at));
+      list.sort((a, b) => new Date(a.at ?? a.t.due_at) - new Date(b.at ?? b.t.due_at) || a.t.priority - b.t.priority);
     }
     return map;
   }

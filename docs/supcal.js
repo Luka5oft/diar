@@ -41,7 +41,7 @@ function itemsByDay(tasks, from, to) {
       if (d >= from) put(d, { t, at: d, projected: true });
     }
   }
-  for (const l of map.values()) l.sort((a, b) => a.at - b.at);
+  for (const l of map.values()) l.sort((a, b) => a.at - b.at || a.t.priority - b.t.priority);
   return map;
 }
 
