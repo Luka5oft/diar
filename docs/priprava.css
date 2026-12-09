@@ -1,0 +1,57 @@
+/* Záložka Příprava. Barvy z proměnných (skiny i tmavý režim). */
+#view-priprava { max-width: 1100px; }
+.prep .cal-bar h2 { flex: 1 1 auto; text-align: center; margin: 0; font-size: 1.05rem; }
+.prep-narrow { display: none; }
+
+.prep-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.prep-table th, .prep-table td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0; vertical-align: top; }
+.prep-table tr > :last-child { border-right: 0; }
+.prep-table tbody tr:last-child > * { border-bottom: 0; }
+.prep-table thead th { padding: .5rem .4rem; font-size: .9rem; text-align: left; }
+.prep-table thead th small { color: var(--muted); font-weight: 400; }
+.prep-table thead td { width: 3.5rem; }
+.prep-table tbody th { width: 3.5rem; padding: .6rem .5rem; text-align: left; font-size: .95rem; color: var(--muted); }
+.prep-table .today { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+
+.prep-cell {
+  display: block; width: 100%; min-height: 4rem; text-align: left;
+  border: 0; border-radius: 0; background: none; padding: .45rem .5rem;
+  overflow-wrap: anywhere;
+}
+.prep-cell b { display: block; font-size: .95rem; }
+.prep-cell span { display: block; font-size: .88rem; color: var(--text); margin-top: .1rem; }
+.prep-cell .plus, .prep-cell.free { color: var(--muted); opacity: .55; }
+.prep-cell.free { text-align: center; font-size: 1.1rem; }
+.prep-cell:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.prep-free { display: block; min-height: 3rem; }
+
+.prep-tools { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0 .3rem; }
+
+.prep-daybar { margin: .2rem 0 .6rem; }
+.prep-daybar .chip { padding: .45rem .6rem; font-size: .9rem; }
+.prep-daybar .chip small { opacity: .75; }
+.prep-daybar .chip.today:not(.on) { border-color: var(--accent); }
+.prep-daylist { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.prep-daylist li { display: flex; gap: .6rem; align-items: stretch; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.prep-daylist li.empty { padding: 1rem; color: var(--muted); display: block; }
+.prep-hour { flex: 0 0 3rem; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--muted); border-right: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.prep-cellwrap { flex: 1 1 auto; min-width: 0; }
+.prep-daylist .prep-cell { min-height: 3.6rem; padding: .6rem .7rem; }
+
+.prep-rowlist { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .4rem; }
+.prep-rowlist li { display: flex; gap: .3rem; align-items: center; }
+.prep-rowlist input { margin: 0; flex: 1 1 auto; }
+.prep-rowlist button { width: 44px; height: 44px; padding: 0; }
+.prep-rows h3 { margin: 0 0 .3rem; font-size: 1rem; }
+.prep-rows { margin-top: 1rem; }
+
+#prep-topic-next { display: block; margin: .6rem auto 0; }
+#prep-sugg .chip { text-align: left; max-width: 100%; overflow-wrap: anywhere; }
+
+@media (max-width: 719px) {
+  .prep-wide { display: none; }
+  .prep-narrow { display: block; }
+}
+.prep-daybar { flex-wrap: nowrap; gap: .25rem; }
+.prep-daybar .chip { flex: 1 1 0; min-width: 0; padding: .4rem .1rem; text-align: center; line-height: 1.2; }
+.prep-daybar .chip small { display: block; font-size: .72rem; }

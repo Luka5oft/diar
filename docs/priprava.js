@@ -1,0 +1,429 @@
+// Záložka Příprava: týdenní rozvrh (řádky = hodiny, sloupce = Po–Pá) a témata hodin pro každý týden.
+// Data jsou v prep_rows / prep_slots / prep_topics (supabase/15_priprava.sql), vidí je jen vlastník (RLS),
+// dozor k nim nemá přístup. Nemá žádný vliv na úkoly, kredity ani upozornění.
+// app.js jen volá initPriprava() a prep.render() při přepnutí na záložku.
+
+import { DAYS, ymd, startOfDay, addDays, isoDow, mondayOf } from './calendar.js';
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NDAYS = 5;
+const DEFAULT_ROWS = ['1', '2', '3', '4', '5', '6', '7–8'];
+const HISTORY_WEEKS = 12;      // tolik týdnů zpět se načítá kvůli návrhům a „jako minulý týden“
+const FUTURE_WEEKS = 8;
+
+const fmtDM = (d) => `${d.getDate()}. ${d.getMonth() + 1}.`;
+function weekTitle(mon) {
+  const fri = addDays(mon, NDAYS - 1);
+  return mon.getMonth() === fri.getMonth()
+    ? `${mon.getDate()}. – ${fmtDM(fri)} ${fri.getFullYear()}`
+    : `${fmtDM(mon)} – ${fmtDM(fri)} ${fri.getFullYear()}`;
+}
+function defaultWeek() {
+  const t = startOfDay(new Date());
+  return mondayOf(isoDow(t) > NDAYS ? addDays(t, 8 - isoDow(t)) : t);   // o víkendu rovnou příští týden
+}
+
+export function initPriprava({ sb, state, toast, errText }) {
+  const S = {
+    uid: null, rows: [], slots: [], topics: new Map(),   // topics: `${slotId}|${week}` → { id, topic }
+    week: defaultWeek(), day: Math.min(isoDow(new Date()), NDAYS), mode: 'week', offline: false, loaded: false,
+  };
+  const key = (slotId, wk) => `${slotId}|${wk}`;
+  const slotAt = (rowId, dow) => S.slots.find((s) => s.row_id === rowId && s.dow === dow);
+  const wk = (d = S.week) => ymd(d);
+  const cacheKey = () => `diar-prep-cache-${S.uid}`;
+
+  // ------------------------------------------------------------ vložení do stránky
+  const css = document.createElement('link');
+  css.rel = 'stylesheet'; css.href = 'priprava.css';
+  document.head.append(css);
+
+  const after = $('#tab-calendar') || $('#tab-tasks');
+  after.insertAdjacentHTML('afterend', '<button data-view="priprava" id="tab-priprava">📚<span>Příprava</span></button>');
+  $('#view-calendar').insertAdjacentHTML('afterend', `
+    <main id="view-priprava" class="view prep" hidden>
+      <div id="prep-note" class="note" hidden></div>
+      <div class="cal-bar">
+        <button type="button" id="prep-prev" aria-label="Předchozí týden">‹</button>
+        <h2 id="prep-title"></h2>
+        <button type="button" id="prep-next" aria-label="Další týden">›</button>
+      </div>
+      <div class="cal-bar2">
+        <div class="seg" role="group" aria-label="Režim">
+          <button type="button" data-mode="week">Témata</button>
+          <button type="button" data-mode="edit">Rozvrh</button>
+        </div>
+        <button type="button" id="prep-today">Tento týden</button>
+      </div>
+      <div id="prep-body"></div>
+    </main>`);
+  document.body.insertAdjacentHTML('beforeend', `
+    <dialog id="prep-topic-dialog">
+      <form id="prep-topic-form" method="dialog">
+        <h2 id="prep-topic-title"></h2>
+        <p class="muted small" id="prep-topic-sub"></p>
+        <label>Téma hodiny <textarea name="topic" rows="3" maxlength="500"></textarea></label>
+        <div class="chips" id="prep-sugg"></div>
+        <p id="prep-topic-error" class="error" hidden></p>
+        <div class="row actions">
+          <button type="button" id="prep-topic-del" class="danger" hidden>Smazat</button>
+          <span class="grow"></span>
+          <button type="button" id="prep-topic-cancel">Zrušit</button>
+          <button type="submit" class="primary">Uložit</button>
+        </div>
+        <button type="button" id="prep-topic-next" class="link">Uložit i na příští týden</button>
+      </form>
+    </dialog>
+    <dialog id="prep-slot-dialog">
+      <form id="prep-slot-form" method="dialog">
+        <h2 id="prep-slot-title"></h2>
+        <label>Třída / předmět <input name="label" maxlength="60" placeholder="např. M8A" autocomplete="off"></label>
+        <div class="chips" id="prep-labels"></div>
+        <p id="prep-slot-error" class="error" hidden></p>
+        <div class="row actions">
+          <button type="button" id="prep-slot-del" class="danger" hidden>Volná hodina</button>
+          <span class="grow"></span>
+          <button type="button" id="prep-slot-cancel">Zrušit</button>
+          <button type="submit" class="primary">Uložit</button>
+        </div>
+      </form>
+    </dialog>`);
+
+  // ------------------------------------------------------------ načtení dat
+  async function load() {
+    S.uid = state.user.id;
+    const from = wk(addDays(S.week, -7 * HISTORY_WEEKS));
+    const to = wk(addDays(S.week, 7 * FUTURE_WEEKS));
+    const [r, s, t] = await Promise.all([
+      sb.from('prep_rows').select('id,label,sort').order('sort').order('created_at'),
+      sb.from('prep_slots').select('id,row_id,dow,label'),
+      sb.from('prep_topics').select('id,slot_id,week,topic').gte('week', from).lte('week', to).limit(5000),
+    ]);
+    const err = r.error || s.error || t.error;
+    if (err) {
+      S.offline = true;
+      if (!S.loaded) {
+        try {
+          const c = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
+          if (c) { S.rows = c.rows; S.slots = c.slots; S.topics = new Map(c.topics); S.loaded = true; }
+        } catch { /* bez cache */ }
+      }
+      return;
+    }
+    S.offline = false; S.loaded = true;
+    S.rows = r.data; S.slots = s.data;
+    S.topics = new Map(t.data.map((x) => [key(x.slot_id, x.week), { id: x.id, topic: x.topic }]));
+    saveCache();
+  }
+  function saveCache() {
+    try { localStorage.setItem(cacheKey(), JSON.stringify({ rows: S.rows, slots: S.slots, topics: [...S.topics] })); } catch { /* plné úložiště */ }
+  }
+  async function reload(extra) {
+    await load();
+    paint();
+    if (extra) extra();
+  }
+
+  // ------------------------------------------------------------ vykreslení
+  const rowsSorted = () => [...S.rows].sort((a, b) => a.sort - b.sort);
+  const isCurrentWeek = () => wk() === wk(mondayOf(new Date()));
+  const todayDow = () => (isCurrentWeek() ? Math.min(isoDow(new Date()), 9) : 0);
+
+  function cellHtml(row, dow) {
+    const slot = slotAt(row.id, dow);
+    const edit = S.mode === 'edit';
+    const attrs = `data-row="${row.id}" data-dow="${dow}"`;
+    if (!slot) {
+      return edit ? `<button type="button" class="prep-cell free" ${attrs} aria-label="Přidat hodinu">＋</button>` : '<span class="prep-free" aria-hidden="true"></span>';
+    }
+    if (edit) return `<button type="button" class="prep-cell" ${attrs}><b>${esc(slot.label)}</b></button>`;
+    const tp = S.topics.get(key(slot.id, wk()))?.topic;
+    return `<button type="button" class="prep-cell${tp ? '' : ' no-topic'}" ${attrs}><b>${esc(slot.label)}</b>${tp ? `<span>${esc(tp)}</span>` : '<span class="plus">＋ téma</span>'}</button>`;
+  }
+
+  function tableHtml() {
+    const td = todayDow();
+    const head = Array.from({ length: NDAYS }, (_, i) => `<th scope="col" class="${td === i + 1 ? 'today' : ''}">${DAYS[i]} <small>${fmtDM(addDays(S.week, i))}</small></th>`).join('');
+    const body = rowsSorted().map((r) => `<tr><th scope="row">${esc(r.label)}</th>${
+      Array.from({ length: NDAYS }, (_, i) => `<td class="${td === i + 1 ? 'today' : ''}">${cellHtml(r, i + 1)}</td>`).join('')}</tr>`).join('');
+    return `<table class="prep-table"><thead><tr><td></td>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  function dayHtml() {
+    const td = todayDow();
+    const chips = Array.from({ length: NDAYS }, (_, i) => `<button type="button" class="chip${S.day === i + 1 ? ' on' : ''}${td === i + 1 ? ' today' : ''}" data-day="${i + 1}">${DAYS[i]} <small>${fmtDM(addDays(S.week, i))}</small></button>`).join('');
+    const rows = rowsSorted().filter((r) => S.mode === 'edit' || slotAt(r.id, S.day));
+    const list = rows.map((r) => `<li><span class="prep-hour">${esc(r.label)}</span><div class="prep-cellwrap">${cellHtml(r, S.day)}</div></li>`).join('');
+    return `<div class="prep-daybar chips">${chips}</div>
+      <ul class="prep-daylist">${list || '<li class="empty">V tento den není žádná hodina.</li>'}</ul>`;
+  }
+
+  function rowsEditorHtml() {
+    const rows = rowsSorted();
+    const items = rows.map((r, i) => `<li data-id="${r.id}">
+      <input class="prep-rowlabel" value="${esc(r.label)}" maxlength="30" aria-label="Název řádku">
+      <button type="button" data-act="up" aria-label="Výš"${i === 0 ? ' disabled' : ''}>↑</button>
+      <button type="button" data-act="down" aria-label="Níž"${i === rows.length - 1 ? ' disabled' : ''}>↓</button>
+      <button type="button" data-act="del" class="danger" aria-label="Smazat řádek">✕</button></li>`).join('');
+    return `<section class="card prep-rows"><h3>Řádky rozvrhu</h3>
+      <p class="muted small">Řádek je hodina (1, 2, …) nebo blok (7–8 pro kroužky). Klepnutím na buňku v tabulce nastavíš třídu nebo předmět.</p>
+      <ul class="prep-rowlist">${items}</ul>
+      <div class="row"><button type="button" id="prep-addrow">＋ Přidat řádek</button>
+      ${rows.length ? '' : '<button type="button" id="prep-defrows" class="primary">Doplnit 1–6 a 7–8</button>'}</div></section>`;
+  }
+
+  function paint() {
+    if (!state.user) return;
+    $$('#view-priprava .seg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === S.mode));
+    $('#prep-title').textContent = weekTitle(S.week);
+    $('#prep-today').hidden = wk() === wk(defaultWeek());
+    const note = $('#prep-note');
+    note.hidden = !S.offline;
+    note.textContent = 'Nejde se připojit – zobrazuji poslední uložený stav, změny teď nejdou uložit.';
+    const body = $('#prep-body');
+    if (!S.loaded) { body.innerHTML = '<p class="muted">Načítám…</p>'; return; }
+    let html = '';
+    if (!S.rows.length && S.mode === 'week') {
+      html = `<div class="card"><p>Rozvrh zatím není nastavený.</p><button type="button" class="primary" id="prep-setup">Nastavit rozvrh</button></div>`;
+    } else if (S.rows.length) {
+      html = `<div class="prep-wide">${tableHtml()}</div><div class="prep-narrow">${dayHtml()}</div>`;
+      if (S.mode === 'week') {
+        html += `<div class="prep-tools"><button type="button" id="prep-copy-prev">↺ Převzít z minulého týdne</button><button type="button" id="prep-copy-next">Kopírovat do příštího týdne</button></div>
+          <p class="muted small">Kopírování vyplní jen prázdná témata, nic nepřepisuje.</p>`;
+      }
+    }
+    if (S.mode === 'edit') html += rowsEditorHtml();
+    body.innerHTML = html;
+  }
+
+  // ------------------------------------------------------------ zápis
+  const guard = () => { if (S.offline) { toast('Teď nejde uložit – není připojení.'); return false; } return true; };
+  async function run(promise) {
+    const res = await promise;
+    if (res.error) { toast(errText(res.error)); return null; }
+    return res;
+  }
+
+  async function saveTopic(slot, week, text) {
+    const k = key(slot.id, week);
+    const old = S.topics.get(k);
+    text = text.trim();
+    if (!text) {
+      if (old) { if (!await run(sb.from('prep_topics').delete().eq('id', old.id))) return false; S.topics.delete(k); }
+    } else {
+      const r = await run(sb.from('prep_topics').upsert({ slot_id: slot.id, week, topic: text }, { onConflict: 'slot_id,week' }).select('id,topic').single());
+      if (!r) return false;
+      S.topics.set(k, { id: r.data.id, topic: r.data.topic });
+    }
+    saveCache();
+    return true;
+  }
+
+  async function copyWeek(fromD, toD) {
+    if (!guard()) return;
+    const rows = [];
+    for (const s of S.slots) {
+      const src = S.topics.get(key(s.id, wk(fromD)));
+      if (src && !S.topics.get(key(s.id, wk(toD)))) rows.push({ slot_id: s.id, week: wk(toD), topic: src.topic });
+    }
+    if (!rows.length) { toast('Není co kopírovat – prázdná témata nemají odkud převzít.'); return; }
+    const r = await run(sb.from('prep_topics').upsert(rows, { onConflict: 'slot_id,week' }).select('id,slot_id,week,topic'));
+    if (!r) return;
+    for (const x of r.data) S.topics.set(key(x.slot_id, x.week), { id: x.id, topic: x.topic });
+    saveCache(); paint();
+    toast(`Zkopírováno ${rows.length} ${rows.length === 1 ? 'téma' : rows.length < 5 ? 'témata' : 'témat'}.`);
+  }
+
+  // ------------------------------------------------------------ dialog tématu
+  const ctx = { slot: null, dow: 0, row: null };
+  function openTopic(slot, row, dow) {
+    ctx.slot = slot; ctx.row = row; ctx.dow = dow;
+    const d = addDays(S.week, dow - 1);
+    $('#prep-topic-title').textContent = slot.label;
+    $('#prep-topic-sub').textContent = `${DAYS[dow - 1]} ${fmtDM(d)} · hodina ${row.label}`;
+    const cur = S.topics.get(key(slot.id, wk()));
+    const f = $('#prep-topic-form');
+    f.topic.value = cur?.topic || '';
+    $('#prep-topic-del').hidden = !cur;
+    $('#prep-topic-error').hidden = true;
+
+    // návrhy: minulý týden stejná hodina + poslední různá témata téže třídy
+    const prev = S.topics.get(key(slot.id, wk(addDays(S.week, -7))))?.topic;
+    const sameLabel = new Set(S.slots.filter((s) => s.label === slot.label).map((s) => s.id));
+    const seen = new Set(prev ? [prev] : []);
+    const recent = [...S.topics.entries()]
+      .map(([k, v]) => { const [sid, w] = k.split('|'); return { sid, w, topic: v.topic }; })
+      .filter((x) => sameLabel.has(x.sid) && x.w < wk() && !seen.has(x.topic) && seen.add(x.topic))
+      .sort((a, b) => b.w.localeCompare(a.w)).slice(0, 5);
+    const chips = [];
+    if (prev) chips.push(`<button type="button" class="chip" data-t="${esc(prev)}">↺ minulý týden: ${esc(prev)}</button>`);
+    for (const x of recent) chips.push(`<button type="button" class="chip" data-t="${esc(x.topic)}">${esc(x.topic)}</button>`);
+    $('#prep-sugg').innerHTML = chips.join('');
+    $('#prep-topic-dialog').showModal();
+    f.topic.focus();
+  }
+
+  // ------------------------------------------------------------ dialog buňky rozvrhu
+  const sctx = { row: null, dow: 0, slot: null };
+  function openSlot(row, dow) {
+    sctx.row = row; sctx.dow = dow; sctx.slot = slotAt(row.id, dow);
+    $('#prep-slot-title').textContent = `${DAYS[dow - 1]} · hodina ${row.label}`;
+    $('#prep-slot-form').label.value = sctx.slot?.label || '';
+    $('#prep-slot-del').hidden = !sctx.slot;
+    $('#prep-slot-error').hidden = true;
+    const labels = [...new Set(S.slots.map((s) => s.label))].sort((a, b) => a.localeCompare(b, 'cs'));
+    $('#prep-labels').innerHTML = labels.map((l) => `<button type="button" class="chip" data-l="${esc(l)}">${esc(l)}</button>`).join('');
+    $('#prep-slot-dialog').showModal();
+    $('#prep-slot-form').label.focus();
+  }
+  async function removeSlot() {
+    const s = sctx.slot;
+    if (!s) return;
+    const n = [...S.topics.keys()].filter((k) => k.startsWith(`${s.id}|`)).length;
+    if (n && !confirm(`Hodina má ${n} zapsaných témat. Při zrušení hodiny se smažou. Pokračovat?`)) return;
+    if (!await run(sb.from('prep_slots').delete().eq('id', s.id))) return;
+    S.slots = S.slots.filter((x) => x.id !== s.id);
+    for (const k of [...S.topics.keys()]) if (k.startsWith(`${s.id}|`)) S.topics.delete(k);
+    saveCache();
+  }
+
+  // ------------------------------------------------------------ řádky rozvrhu
+  async function addRows(labels) {
+    const base = S.rows.reduce((m, r) => Math.max(m, r.sort), 0);
+    const r = await run(sb.from('prep_rows').insert(labels.map((label, i) => ({ label, sort: base + i + 1 }))).select('id,label,sort'));
+    if (!r) return;
+    S.rows.push(...r.data); saveCache(); paint();
+  }
+  async function moveRow(id, dir) {
+    const rows = rowsSorted();
+    const i = rows.findIndex((r) => r.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= rows.length) return;
+    [rows[i], rows[j]] = [rows[j], rows[i]];
+    const changed = [];
+    rows.forEach((r, n) => { if (r.sort !== n + 1) { r.sort = n + 1; changed.push(r); } });
+    const res = await Promise.all(changed.map((r) => sb.from('prep_rows').update({ sort: r.sort }).eq('id', r.id)));
+    if (res.some((x) => x.error)) { toast('Pořadí se nepodařilo uložit.'); await reload(); return; }
+    saveCache(); paint();
+  }
+  async function deleteRow(id) {
+    const row = S.rows.find((r) => r.id === id);
+    const slotIds = S.slots.filter((s) => s.row_id === id).map((s) => s.id);
+    if (slotIds.length && !confirm(`Řádek „${row.label}“ má ${slotIds.length} hodin v rozvrhu. Smažou se i s tématy. Pokračovat?`)) return;
+    if (!await run(sb.from('prep_rows').delete().eq('id', id))) return;
+    S.rows = S.rows.filter((r) => r.id !== id);
+    S.slots = S.slots.filter((s) => s.row_id !== id);
+    for (const k of [...S.topics.keys()]) if (slotIds.some((sid) => k.startsWith(`${sid}|`))) S.topics.delete(k);
+    saveCache(); paint();
+  }
+
+  // ------------------------------------------------------------ události
+  const go = (n) => { S.week = addDays(S.week, 7 * n); reload(); };
+  $('#prep-prev').addEventListener('click', () => go(-1));
+  $('#prep-next').addEventListener('click', () => go(1));
+  $('#prep-today').addEventListener('click', () => { S.week = defaultWeek(); reload(); });
+  $('#view-priprava .seg').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-mode]');
+    if (b) { S.mode = b.dataset.mode; paint(); }
+  });
+
+  $('#prep-body').addEventListener('click', async (e) => {
+    const t = e.target;
+    const day = t.closest('[data-day]');
+    if (day) { S.day = Number(day.dataset.day); paint(); return; }
+    if (t.closest('#prep-setup')) { S.mode = 'edit'; paint(); return; }
+    if (t.closest('#prep-defrows')) { if (guard()) await addRows(DEFAULT_ROWS); return; }
+    if (t.closest('#prep-addrow')) { if (guard()) await addRows([String(S.rows.length + 1)]); return; }
+    if (t.closest('#prep-copy-prev')) { await copyWeek(addDays(S.week, -7), S.week); return; }
+    if (t.closest('#prep-copy-next')) { await copyWeek(S.week, addDays(S.week, 7)); return; }
+    const act = t.closest('[data-act]');
+    if (act) {
+      if (!guard()) return;
+      const id = act.closest('li').dataset.id;
+      if (act.dataset.act === 'up') await moveRow(id, -1);
+      else if (act.dataset.act === 'down') await moveRow(id, 1);
+      else await deleteRow(id);
+      return;
+    }
+    const cell = t.closest('.prep-cell');
+    if (!cell) return;
+    const row = S.rows.find((r) => r.id === cell.dataset.row);
+    const dow = Number(cell.dataset.dow);
+    if (S.mode === 'edit') { if (guard()) openSlot(row, dow); return; }
+    const slot = slotAt(row.id, dow);
+    if (slot && guard()) openTopic(slot, row, dow);
+  });
+
+  // přejmenování řádku (po opuštění pole)
+  $('#prep-body').addEventListener('change', async (e) => {
+    const inp = e.target.closest('.prep-rowlabel');
+    if (!inp) return;
+    const id = inp.closest('li').dataset.id;
+    const row = S.rows.find((r) => r.id === id);
+    const v = inp.value.trim();
+    if (!v || !guard()) { inp.value = row.label; return; }
+    if (!await run(sb.from('prep_rows').update({ label: v }).eq('id', id))) { inp.value = row.label; return; }
+    row.label = v; saveCache();
+  });
+
+  // dialog tématu
+  $('#prep-sugg').addEventListener('click', (e) => {
+    const c = e.target.closest('.chip');
+    if (c) { $('#prep-topic-form').topic.value = c.dataset.t; $('#prep-topic-form').topic.focus(); }
+  });
+  $('#prep-topic-cancel').addEventListener('click', () => $('#prep-topic-dialog').close());
+  async function submitTopic(alsoNext) {
+    const text = $('#prep-topic-form').topic.value;
+    if (!await saveTopic(ctx.slot, wk(), text)) { $('#prep-topic-error').textContent = 'Uložení se nepodařilo.'; $('#prep-topic-error').hidden = false; return; }
+    if (alsoNext && text.trim()) {
+      const nxt = wk(addDays(S.week, 7));
+      if (!S.topics.get(key(ctx.slot.id, nxt)) || confirm('Na příští týden už je téma zapsané. Přepsat?')) await saveTopic(ctx.slot, nxt, text);
+    }
+    $('#prep-topic-dialog').close();
+    paint();
+  }
+  $('#prep-topic-form').addEventListener('submit', (e) => { e.preventDefault(); submitTopic(false); });
+  $('#prep-topic-next').addEventListener('click', () => submitTopic(true));
+  $('#prep-topic-del').addEventListener('click', async () => {
+    if (await saveTopic(ctx.slot, wk(), '')) { $('#prep-topic-dialog').close(); paint(); }
+  });
+
+  // dialog buňky rozvrhu
+  $('#prep-labels').addEventListener('click', (e) => {
+    const c = e.target.closest('.chip');
+    if (c) $('#prep-slot-form').label.value = c.dataset.l;
+  });
+  $('#prep-slot-cancel').addEventListener('click', () => $('#prep-slot-dialog').close());
+  $('#prep-slot-del').addEventListener('click', async () => { await removeSlot(); $('#prep-slot-dialog').close(); paint(); });
+  $('#prep-slot-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = $('#prep-slot-form').label.value.trim();
+    if (!v) { await removeSlot(); $('#prep-slot-dialog').close(); paint(); return; }
+    let r;
+    if (sctx.slot) {
+      r = await run(sb.from('prep_slots').update({ label: v }).eq('id', sctx.slot.id).select('id,row_id,dow,label').single());
+      if (r) S.slots = S.slots.map((s) => (s.id === sctx.slot.id ? r.data : s));
+    } else {
+      r = await run(sb.from('prep_slots').insert({ row_id: sctx.row.id, dow: sctx.dow, label: v }).select('id,row_id,dow,label').single());
+      if (r) S.slots.push(r.data);
+    }
+    if (!r) { $('#prep-slot-error').textContent = 'Uložení se nepodařilo.'; $('#prep-slot-error').hidden = false; return; }
+    saveCache();
+    $('#prep-slot-dialog').close();
+    paint();
+  });
+
+  // ------------------------------------------------------------ rozhraní pro app.js
+  return {
+    async render() {
+      if (!state.user) return;
+      if (S.uid !== state.user.id) { S.uid = state.user.id; S.rows = []; S.slots = []; S.topics = new Map(); S.loaded = false; }
+      paint();
+      await load();
+      paint();
+    },
+    reset() { S.uid = null; S.rows = []; S.slots = []; S.topics = new Map(); S.loaded = false; },
+  };
+}
