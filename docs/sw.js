@@ -1,5 +1,5 @@
 // Service worker – zvyš verzi při změně seznamu souborů.
-const CACHE = 'diar-v11';
+const CACHE = 'diar-v12';
 const SHELL = [
   './', './index.html', './style.css', './app.js', './config.js', './push.js', './push-config.js', './push.css', './shop.js', './skins.css', './calendar.js', './calendar.css', './account.js', './account.css', './admin.js', './supcal.js', './projects.js', './projects.css', './categories.js', './categories.css', './subtasks.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',

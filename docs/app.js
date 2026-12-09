@@ -9,11 +9,13 @@ import { initProjects, decorateSupProjects } from './projects.js';
 import { initCategories, catData, catChip, passes, filterActive } from './categories.js';
 import { initSubtasks, subsHtml } from './subtasks.js';
 
-// Tmavý režim: jen pro roli dozoru, uložený v zařízení (light / dark / auto).
+// Tmavý režim: jen pro roli dozoru; volba je v profiles.theme (platí na všech zařízeních),
+// localStorage je jen rychlá cache proti probliknutí při startu (light / dark / auto).
 const THEME_KEY = 'diar-theme';
 const darkMq = matchMedia('(prefers-color-scheme: dark)');
+const themePref = () => state.profile?.theme || localStorage.getItem(THEME_KEY) || 'light';
 function applyTheme(enabled) {
-  const pref = enabled ? (localStorage.getItem(THEME_KEY) || 'light') : 'light';
+  const pref = enabled ? themePref() : 'light';
   const dark = pref === 'dark' || (pref === 'auto' && darkMq.matches);
   if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
   $('meta[name=theme-color]')?.setAttribute('content', dark ? '#10131a' : '#6d4aff');
@@ -219,6 +221,7 @@ function renderAll() {
   $('#tab-shop').hidden = sup;
   $('#credits').hidden = sup;
   $('#theme-section').hidden = !sup;
+  if (sup && state.profile?.theme) localStorage.setItem(THEME_KEY, state.profile.theme);
   applyTheme(sup);
   applySkin(sup ? null : state.profile?.skin);
   if (sup && (state.view === 'tasks' || state.view === 'shop' || state.view === 'calendar')) { showView('supervise'); return; }
@@ -320,7 +323,7 @@ function renderSettings() {
       ${opt('full', 'Všechno', 'Vidí i názvy a poznámky. Upravovat nemůže.')}`;
   }).join('');
   const th = $('#theme-form');
-  if (th) th.theme.value = localStorage.getItem(THEME_KEY) || 'light';
+  if (th) th.theme.value = themePref();
   const pf = $('#notif-prefs');
   pf.quiet.checked = !!state.profile?.quiet_push;
   pf.snooze.value = String(state.profile?.snooze_min ?? 10);
@@ -564,9 +567,13 @@ function bindEvents() {
     await refresh();
   });
 
-  $('#theme-form').addEventListener('change', (e) => {
-    localStorage.setItem(THEME_KEY, e.target.value);
+  $('#theme-form').addEventListener('change', async (e) => {
+    const v = e.target.value;
+    localStorage.setItem(THEME_KEY, v);
+    if (state.profile) state.profile.theme = v;
     applyTheme(isSupervisorOnly());
+    const { error } = await sb.from('profiles').update({ theme: v }).eq('id', state.user.id);
+    toast(error ? errText(error) : 'Vzhled uložen pro všechna zařízení');
   });
 
   $('#notif-prefs').addEventListener('change', async (e) => {
