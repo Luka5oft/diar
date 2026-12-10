@@ -260,6 +260,23 @@ function taskItemHtml(t, { readonly = false } = {}) {
     </li>`;
 }
 
+// Záloha k push: klidný pruh nahoře a číslo na ikoně aplikace (bez hluku).
+function renderOverdue() {
+  const late = sortTasks(state.tasks.filter((t) => t.status === 'open' && t.due_at && new Date(t.due_at) < new Date()));
+  const el = $('#overdue-note');
+  if (el) {
+    el.hidden = !late.length;
+    if (late.length) {
+      const shown = late.slice(0, 3).map((t) => esc(t.title)).join(' · ');
+      el.innerHTML = `Po termínu: <b>${late.length}</b> – ${shown}${late.length > 3 ? ' · a další' : ''}`;
+    }
+  }
+  try {
+    if (isSupervisorOnly() || !late.length) navigator.clearAppBadge?.();
+    else navigator.setAppBadge?.(late.length);
+  } catch { /* nepodporováno */ }
+}
+
 function renderTasks() {
   cats.renderFilter();
   const open = sortTasks(state.tasks.filter((t) => t.status === 'open' && passes(t)));
@@ -269,6 +286,7 @@ function renderTasks() {
   $('#task-empty').hidden = open.length > 0;
   $('#task-empty').textContent = filterActive() && state.tasks.some((t) => t.status === 'open') ? 'V tomhle filtru nic otevřeného není.' : 'Žádné otevřené úkoly 🎉';
   $('#done-list').innerHTML = done.map((t) => taskItemHtml(t)).join('');
+  renderOverdue();
   $('#done-list').hidden = !state.showDone;
   $('#toggle-done').textContent = state.showDone ? 'Skrýt splněné' : `Zobrazit splněné (${done.length})`;
 }
@@ -327,6 +345,7 @@ function renderSettings() {
   if (th) th.theme.value = themePref();
   const pf = $('#notif-prefs');
   pf.quiet.checked = !!state.profile?.quiet_push;
+  pf.digest.checked = state.profile?.overdue_digest !== false;
   pf.snooze.value = String(state.profile?.snooze_min ?? 10);
   renderPush(toast);
   cats.renderSettings();
@@ -581,7 +600,7 @@ function bindEvents() {
   $('#notif-prefs').addEventListener('change', async (e) => {
     const f = e.currentTarget;
     const { error } = await sb.from('profiles')
-      .update({ quiet_push: f.quiet.checked, snooze_min: Number(f.snooze.value) })
+      .update({ quiet_push: f.quiet.checked, snooze_min: Number(f.snooze.value), overdue_digest: f.digest.checked })
       .eq('id', state.user.id);
     toast(error ? errText(error) : 'Uloženo');
     await refresh();
@@ -612,6 +631,7 @@ function bindEvents() {
   // obnovit data při návratu do aplikace (jiné zařízení mohlo něco změnit)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   window.addEventListener('online', refresh);
+  setInterval(() => { if (!document.hidden && state.user) renderOverdue(); }, 60000);
 }
 
 // ---------------------------------------------------------------- start

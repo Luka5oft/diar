@@ -39,6 +39,7 @@
   <!-- Úkoly -->
   <main id="view-tasks" class="view" hidden>
     <div id="offline-note" class="note" hidden>Jsi offline – zobrazuji poslední uložený stav, změny teď nejdou uložit.</div>
+    <div id="overdue-note" class="overdue-note" hidden></div>
     <ul id="task-list" class="task-list"></ul>
     <p id="task-empty" class="empty" hidden>Žádné otevřené úkoly 🎉</p>
     <button id="toggle-done" class="link" type="button">Zobrazit splněné</button>
@@ -92,6 +93,7 @@
       <div id="push-box"></div>
       <form id="notif-prefs" class="notif-prefs">
         <label class="inline"><input type="checkbox" name="quiet"> Tichý režim (bez zvuku a vibrací)</label>
+        <label class="inline"><input type="checkbox" name="digest"> Dvakrát denně (9:00 a 17:00) připomenout úkoly po termínu</label>
         <label class="inline">Tlačítko Odložit o
           <select name="snooze">
             <option value="10">10 min</option><option value="30">30 min</option>

@@ -1,5 +1,5 @@
 // Service worker – zvyš verzi při změně seznamu souborů.
-const CACHE = 'diar-v14';
+const CACHE = 'diar-v15';
 const SHELL = [
   './', './index.html', './style.css', './app.js', './config.js', './push.js', './push-config.js', './push.css', './shop.js', './skins.css', './calendar.js', './calendar.css', './account.js', './account.css', './admin.js', './supcal.js', './projects.js', './projects.css', './categories.js', './categories.css', './subtasks.js', './priprava.js', './priprava.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
@@ -69,7 +69,12 @@ self.addEventListener('push', (e) => {
       { action: 'done', title: 'Hotovo' },
     ];
   }
-  e.waitUntil(self.registration.showNotification(data.title || 'Diář', opts));
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(data.title || 'Diář', opts),
+    // počet úkolů po termínu na ikoně (iOS/Android PWA; jinde tiše nic)
+    (typeof data.badge === 'number' && self.navigator?.setAppBadge)
+      ? self.navigator.setAppBadge(data.badge).catch(() => {}) : Promise.resolve(),
+  ]));
 });
 
 self.addEventListener('notificationclick', (e) => {
