@@ -1,5 +1,7 @@
 // Service worker – zvyš verzi při změně seznamu souborů.
-const CACHE = 'diar-v15';
+const CACHE = 'diar-v16';
+const SW_VERSION = 'v16';
+const DIAG = 'diar-diag';   // poslední push: pro diagnostiku čísla na ikoně (čte push.js)
 const SHELL = [
   './', './index.html', './style.css', './app.js', './config.js', './push.js', './push-config.js', './push.css', './shop.js', './skins.css', './calendar.js', './calendar.css', './account.js', './account.css', './admin.js', './supcal.js', './projects.js', './projects.css', './categories.js', './categories.css', './subtasks.js', './priprava.js', './priprava.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
@@ -12,7 +14,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== DIAG).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -69,12 +71,28 @@ self.addEventListener('push', (e) => {
       { action: 'done', title: 'Hotovo' },
     ];
   }
-  e.waitUntil(Promise.all([
-    self.registration.showNotification(data.title || 'Diář', opts),
-    // počet úkolů po termínu na ikoně (iOS/Android PWA; jinde tiše nic)
-    (typeof data.badge === 'number' && self.navigator?.setAppBadge)
-      ? self.navigator.setAppBadge(data.badge).catch(() => {}) : Promise.resolve(),
-  ]));
+  e.waitUntil((async () => {
+    // 1) upozornění se zobrazí vždy a jako první (iOS nesmí dostat tichý push)
+    await self.registration.showNotification(data.title || 'Diář', opts);
+    // 2) pak číslo na ikoně (0 = smazat); chyba nesmí shodit zobrazení
+    const diag = { t: Date.now(), v: SW_VERSION, badge: typeof data.badge === 'number' ? data.badge : null, api: false, ok: false, err: '' };
+    if (diag.badge !== null) {
+      try {
+        const nav = self.navigator;
+        diag.api = !!(nav && nav.setAppBadge);
+        if (diag.api) {
+          if (diag.badge > 0) await nav.setAppBadge(diag.badge);
+          else if (nav.clearAppBadge) await nav.clearAppBadge();
+          else await nav.setAppBadge(0);
+          diag.ok = true;
+        }
+      } catch (err) { diag.err = String(err && err.message || err).slice(0, 80); }
+    }
+    try {
+      const c = await caches.open(DIAG);
+      await c.put('last-push', new Response(JSON.stringify(diag)));
+    } catch { /* diagnostika není nutná */ }
+  })());
 });
 
 self.addEventListener('notificationclick', (e) => {

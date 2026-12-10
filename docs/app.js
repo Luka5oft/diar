@@ -629,7 +629,7 @@ function bindEvents() {
   });
 
   // obnovit data při návratu do aplikace (jiné zařízení mohlo něco změnit)
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); else if (state.user) renderOverdue(); });
   window.addEventListener('online', refresh);
   setInterval(() => { if (!document.hidden && state.user) renderOverdue(); }, 60000);
 }
@@ -665,5 +665,5 @@ sb.auth.onAuthStateChange((_event, session) => {
 });
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
+  navigator.serviceWorker.register('./sw.js').then((reg) => reg.update()).catch((e) => console.warn('SW', e));
 }

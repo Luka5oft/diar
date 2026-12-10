@@ -133,6 +133,17 @@ export async function renderPush(toast = () => {}) {
         : 'V adresním řádku klikni na ikonu zámku → Oznámení → Povolit, a načti stránku znovu.'}</p>${list}`);
   }
 
+  let diagLine = '';
+  try {
+    const r = await (await caches.open('diar-diag')).match('last-push');
+    if (r) {
+      const d = await r.json();
+      const tm = new Date(d.t).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const bd = d.badge === null ? 'číslo nebylo v upozornění' : d.ok ? `číslo na ikoně nastaveno (${d.badge})` : d.api ? `číslo se nepodařilo nastavit ${esc(d.err)}` : 'zařízení číslo v pozadí nepodporuje';
+      diagLine = `<p class="muted small">Poslední upozornění: ${tm} · ${bd} · verze ${esc(d.v)}</p>`;
+    } else diagLine = '<p class="muted small">Zatím nepřišlo žádné upozornění na tomto zařízení.</p>';
+  } catch { /* bez diagnostiky */ }
+
   html(`
     <p class="push-status">${on ? '<span class="ok">✓ Upozornění jsou na tomto zařízení zapnutá.</span>' : 'Na tomto zařízení zatím nejsou zapnutá.'}</p>
     <div class="row">
@@ -141,7 +152,7 @@ export async function renderPush(toast = () => {}) {
         : '<button type="button" id="push-on" class="primary">Zapnout upozornění</button>'}
     </div>
     <p class="muted small">Zapni je na každém zařízení zvlášť (iPhone, Mac, práce). Upozornění přijde na všechna zapnutá.</p>
-    ${list}`);
+    ${list}${diagLine}`);
 
   $('#push-on')?.addEventListener('click', async (e) => {
     if (busy) return; busy = true; e.target.disabled = true;
