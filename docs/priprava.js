@@ -72,6 +72,7 @@ export function initPriprava({ sb, state, toast, errText, refresh, cats }) {
         <label>Téma hodiny <textarea name="topic" rows="3" maxlength="500"></textarea></label>
         <div class="chips" id="prep-sugg"></div>
         <label class="prep-examcheck"><input type="checkbox" name="exam"> ✎ Písemka v této hodině</label>
+        <div id="prep-examinfo" class="muted small" hidden><span id="prep-examinfo-t"></span> <button type="button" id="prep-examlabel" class="link" hidden></button></div>
         <label id="prep-examnote-wrap" hidden>Čeho se týká (nepovinné, jinak se vezme téma) <input name="examnote" maxlength="100" autocomplete="off" placeholder="např. zlomky"></label>
         <p id="prep-topic-error" class="error" hidden></p>
         <div class="row actions">
@@ -141,6 +142,8 @@ export function initPriprava({ sb, state, toast, errText, refresh, cats }) {
   }
   async function loadExams() {
     S.uid = state.user.id;
+    Promise.all([sb.from('prep_exam_settings').select('label_id').maybeSingle(), sb.from('task_labels').select('id,category_id,name').order('sort')])
+      .then(([st, ls]) => { if (!st.error) S.lblSel = st.data?.label_id || null; if (!ls.error) S.lblList = ls.data || []; });
     const [r, x, sl] = await Promise.all([
       sb.from('prep_exams').select('day,note').limit(2000),
       sb.from('prep_slot_exams').select('slot_id,week,note,task_id').limit(5000),
@@ -373,6 +376,7 @@ export function initPriprava({ sb, state, toast, errText, refresh, cats }) {
     const ex = S.sx.get(key(slot.id, wk()));
     f.exam.checked = ex != null; f.examnote.value = ex || '';
     $('#prep-examnote-wrap').hidden = ex == null;
+    examInfo();
     $('#prep-topic-del').hidden = !cur;
     $('#prep-topic-error').hidden = true;
 
@@ -606,7 +610,32 @@ export function initPriprava({ sb, state, toast, errText, refresh, cats }) {
     const c = e.target.closest('.chip');
     if (c) { $('#prep-topic-form').topic.value = c.dataset.t; $('#prep-topic-form').topic.focus(); }
   });
-  $('#prep-topic-form').exam.addEventListener('change', (e) => { $('#prep-examnote-wrap').hidden = !e.target.checked; if (e.target.checked) $('#prep-topic-form').examnote.focus(); });
+  // Řádek pod zaškrtávátkem: co se s písemkou stane / jaký štítek má úkol
+  function examInfo() {
+    const f = $('#prep-topic-form'), box = $('#prep-examinfo'), btn = $('#prep-examlabel');
+    btn.hidden = true;
+    box.hidden = !f.exam.checked;
+    if (!f.exam.checked) return;
+    const lbl = S.lblSel ? (S.lblList.find((l) => l.id === S.lblSel)?.name || cats?.labelOf?.(S.lblSel)?.name) : null;
+    const tid = S.sxTask.get(key(ctx.slot.id, wk()));
+    const task = tid && state.tasks?.find((t) => t.id === tid);
+    const lblTxt = lbl ? `štítek „${lbl}“` : 'štítek není nastavený (Písemky → Štítek písemek)';
+    if (task) {
+      $('#prep-examinfo-t').textContent = `Úkol „${task.title}“ už je v Úkolech, ${task.label_id ? 'má štítek.' : 'bez štítku.'}`;
+      if (!task.label_id && S.lblSel) { btn.textContent = `Dát mu štítek „${lbl}“`; btn.hidden = false; }
+    } else {
+      $('#prep-examinfo-t').textContent = `Po uložení se založí úkol s podúkoly, ${lblTxt}.`;
+    }
+  }
+  $('#prep-examlabel').addEventListener('click', async () => {
+    const tid = S.sxTask.get(key(ctx.slot.id, wk()));
+    if (!tid || !S.lblSel || !guard()) return;
+    if (!await run(sb.from('tasks').update({ label_id: S.lblSel }).eq('id', tid))) return;
+    await refresh?.();
+    toast('Úkol má štítek.');
+    examInfo();
+  });
+  $('#prep-topic-form').exam.addEventListener('change', (e) => { examInfo(); $('#prep-examnote-wrap').hidden = !e.target.checked; if (e.target.checked) $('#prep-topic-form').examnote.focus(); });
   $('#prep-topic-cancel').addEventListener('click', () => $('#prep-topic-dialog').close());
   async function submitTopic(alsoNext) {
     const text = $('#prep-topic-form').topic.value;
