@@ -63,3 +63,11 @@
 .prep-exam { display: block; font-size: .78rem; font-weight: 400; color: var(--text); overflow-wrap: anywhere; }
 .prep-examline { display: block; width: 100%; margin: 0 0 .6rem; text-align: left; }
 .prep-examline.on { border-color: var(--accent); }
+
+/* Písemka přímo v buňce hodiny */
+.prep-cell.has-exam { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.prep-cell em.prep-exam { display: block; font-style: normal; font-size: .8rem; color: var(--accent); margin-top: .1rem; }
+.prep-dayhead:disabled { cursor: default; }
+.prep-dayhead:disabled:hover { background: none; }
+.prep-examcheck { display: flex; align-items: center; gap: .5rem; margin-top: .6rem; color: var(--text); }
+.prep-examcheck input { width: auto; margin: 0; }

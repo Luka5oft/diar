@@ -1,6 +1,6 @@
 // Service worker – zvyš verzi při změně seznamu souborů.
-const CACHE = 'diar-v17';
-const SW_VERSION = 'v17';
+const CACHE = 'diar-v18';
+const SW_VERSION = 'v18';
 const DIAG = 'diar-diag';   // poslední push: pro diagnostiku čísla na ikoně (čte push.js)
 const SHELL = [
   './', './index.html', './style.css', './app.js', './config.js', './push.js', './push-config.js', './push.css', './shop.js', './skins.css', './calendar.js', './calendar.css', './account.js', './account.css', './admin.js', './supcal.js', './projects.js', './projects.css', './categories.js', './categories.css', './subtasks.js', './priprava.js', './priprava.css', './manifest.webmanifest',

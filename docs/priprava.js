@@ -28,6 +28,7 @@ function defaultWeek() {
 export function initPriprava({ sb, state, toast, errText }) {
   const S = {
     uid: null, rows: [], slots: [], topics: new Map(),   // topics: `${slotId}|${week}` → { id, topic }
+    sx: new Map(),      // `${slotId}|${week}` → poznámka (písemka na konkrétní hodině)
     exams: new Map(),   // 'YYYY-MM-DD' → poznámka (den označený jako písemka)
     week: defaultWeek(), day: Math.min(isoDow(new Date()), NDAYS), mode: 'week', offline: false, loaded: false,
   };
@@ -67,6 +68,8 @@ export function initPriprava({ sb, state, toast, errText }) {
         <p class="muted small" id="prep-topic-sub"></p>
         <label>Téma hodiny <textarea name="topic" rows="3" maxlength="500"></textarea></label>
         <div class="chips" id="prep-sugg"></div>
+        <label class="prep-examcheck"><input type="checkbox" name="exam"> ✎ Písemka v této hodině</label>
+        <label id="prep-examnote-wrap" hidden>Poznámka k písemce (nepovinná) <input name="examnote" maxlength="100" autocomplete="off" placeholder="např. zlomky"></label>
         <p id="prep-topic-error" class="error" hidden></p>
         <div class="row actions">
           <button type="button" id="prep-topic-del" class="danger" hidden>Smazat</button>
@@ -135,14 +138,25 @@ export function initPriprava({ sb, state, toast, errText }) {
   }
   async function loadExams() {
     S.uid = state.user.id;
-    const r = await sb.from('prep_exams').select('day,note').limit(2000);
-    if (r.error) {
-      if (!S.exams.size) { try { S.exams = new Map(JSON.parse(localStorage.getItem(examKey()) || '[]')); } catch { /* bez cache */ } }
+    const [r, x, sl] = await Promise.all([
+      sb.from('prep_exams').select('day,note').limit(2000),
+      sb.from('prep_slot_exams').select('slot_id,week,note').limit(5000),
+      S.loaded ? Promise.resolve({ data: S.slots }) : sb.from('prep_slots').select('id,row_id,dow,label'),
+    ]);
+    if (r.error || x.error || sl.error) {
+      if (!S.exams.size && !S.sx.size) {
+        try { const c = JSON.parse(localStorage.getItem(examKey()) || '{}'); S.exams = new Map(c.d || []); S.sx = new Map(c.s || []); S.mslots = c.l || []; } catch { /* bez cache */ }
+      }
       return false;
     }
-    S.exams = new Map(r.data.map((x) => [x.day, x.note]));
-    try { localStorage.setItem(examKey(), JSON.stringify([...S.exams])); } catch { /* plné úložiště */ }
+    S.exams = new Map(r.data.map((e) => [e.day, e.note]));
+    S.sx = new Map(x.data.map((e) => [key(e.slot_id, e.week), e.note]));
+    S.mslots = sl.data;
+    saveExamCache();
     return true;
+  }
+  function saveExamCache() {
+    try { localStorage.setItem(examKey(), JSON.stringify({ d: [...S.exams], s: [...S.sx], l: S.mslots || S.slots })); } catch { /* plné úložiště */ }
   }
   const examKey = () => `diar-prep-exams-${S.uid}`;
   function saveCache() {
@@ -168,7 +182,9 @@ export function initPriprava({ sb, state, toast, errText }) {
     }
     if (edit) return `<button type="button" class="prep-cell" ${attrs}><b>${esc(slot.label)}</b></button>`;
     const tp = S.topics.get(key(slot.id, wk()))?.topic;
-    return `<button type="button" class="prep-cell${tp ? '' : ' no-topic'}" ${attrs}><b>${esc(slot.label)}</b>${tp ? `<span>${esc(tp)}</span>` : '<span class="plus">＋ téma</span>'}</button>`;
+    const ex = S.sx.get(key(slot.id, wk()));
+    const tag = ex == null ? '' : `<em class="prep-exam">✎ písemka${ex ? `: ${esc(ex)}` : ''}</em>`;
+    return `<button type="button" class="prep-cell${tp ? '' : ' no-topic'}${ex == null ? '' : ' has-exam'}" ${attrs}><b>${esc(slot.label)}</b>${tag}${tp ? `<span>${esc(tp)}</span>` : '<span class="plus">＋ téma</span>'}</button>`;
   }
 
   function tableHtml() {
@@ -176,7 +192,7 @@ export function initPriprava({ sb, state, toast, errText }) {
     const head = Array.from({ length: NDAYS }, (_, i) => {
       const k = ymd(addDays(S.week, i));
       const ex = S.exams.has(k);
-      return `<th scope="col" class="${td === i + 1 ? 'today' : ''}${ex ? ' exam' : ''}"><button type="button" class="prep-dayhead" data-exam="${k}" aria-label="${ex ? 'Písemka, upravit' : 'Označit písemku'}">${DAYS[i]} <small>${fmtDM(addDays(S.week, i))}</small>${ex ? `<span class="prep-exam">✎ písemka${S.exams.get(k) ? `: ${esc(S.exams.get(k))}` : ''}</span>` : ''}</button></th>`;
+      return `<th scope="col" class="${td === i + 1 ? 'today' : ''}${ex ? ' exam' : ''}"><button type="button" class="prep-dayhead" ${ex ? `data-exam="${k}"` : 'disabled'} aria-label="${ex ? 'Písemka, upravit' : DAYS[i]}">${DAYS[i]} <small>${fmtDM(addDays(S.week, i))}</small>${ex ? `<span class="prep-exam">✎ písemka${S.exams.get(k) ? `: ${esc(S.exams.get(k))}` : ''}</span>` : ''}</button></th>`;
     }).join('');
     const body = rowsSorted().map((r) => `<tr><th scope="row">${esc(r.label)}</th>${
       Array.from({ length: NDAYS }, (_, i) => `<td class="${td === i + 1 ? 'today' : ''}">${cellHtml(r, i + 1)}</td>`).join('')}</tr>`).join('');
@@ -190,7 +206,7 @@ export function initPriprava({ sb, state, toast, errText }) {
     const list = rows.map((r) => `<li><span class="prep-hour">${esc(r.label)}</span><div class="prep-cellwrap">${cellHtml(r, S.day)}</div></li>`).join('');
     const k = ymd(addDays(S.week, S.day - 1));
     const ex = S.exams.has(k);
-    const exBtn = `<button type="button" class="prep-examline${ex ? ' on' : ''}" data-exam="${k}">${ex ? `✎ Písemka${S.exams.get(k) ? `: ${esc(S.exams.get(k))}` : ''}` : '＋ Označit písemku'}</button>`;
+    const exBtn = ex ? `<button type="button" class="prep-examline on" data-exam="${k}">✎ Písemka${S.exams.get(k) ? `: ${esc(S.exams.get(k))}` : ''}</button>` : '';
     return `<div class="prep-daybar chips">${chips}</div>${exBtn}
       <ul class="prep-daylist">${list || '<li class="empty">V tento den není žádná hodina.</li>'}</ul>`;
   }
@@ -256,6 +272,19 @@ export function initPriprava({ sb, state, toast, errText }) {
     return true;
   }
 
+  async function saveSlotExam(slot, week, on, note) {
+    const k = key(slot.id, week);
+    note = note.trim();
+    if (!on) {
+      if (S.sx.has(k)) { if (!await run(sb.from('prep_slot_exams').delete().eq('slot_id', slot.id).eq('week', week))) return false; S.sx.delete(k); }
+    } else if (S.sx.get(k) !== note) {
+      if (!await run(sb.from('prep_slot_exams').upsert({ slot_id: slot.id, week, note }, { onConflict: 'slot_id,week' }))) return false;
+      S.sx.set(k, note);
+    }
+    saveExamCache();
+    return true;
+  }
+
   async function copyWeek(fromD, toD) {
     if (!guard()) return;
     const rows = [];
@@ -281,6 +310,9 @@ export function initPriprava({ sb, state, toast, errText }) {
     const cur = S.topics.get(key(slot.id, wk()));
     const f = $('#prep-topic-form');
     f.topic.value = cur?.topic || '';
+    const ex = S.sx.get(key(slot.id, wk()));
+    f.exam.checked = ex != null; f.examnote.value = ex || '';
+    $('#prep-examnote-wrap').hidden = ex == null;
     $('#prep-topic-del').hidden = !cur;
     $('#prep-topic-error').hidden = true;
 
@@ -314,7 +346,7 @@ export function initPriprava({ sb, state, toast, errText }) {
     $('#prep-exam-form').note.focus();
   }
   function examDone(ok) {
-    if (ok) { try { localStorage.setItem(examKey(), JSON.stringify([...S.exams])); } catch { /* plné */ } $('#prep-exam-dialog').close(); paint(); }
+    if (ok) { saveExamCache(); $('#prep-exam-dialog').close(); paint(); }
     else { $('#prep-exam-error').textContent = 'Uložení se nepodařilo.'; $('#prep-exam-error').hidden = false; }
   }
   $('#prep-exam-cancel').addEventListener('click', () => $('#prep-exam-dialog').close());
@@ -352,7 +384,8 @@ export function initPriprava({ sb, state, toast, errText }) {
     if (!await run(sb.from('prep_slots').delete().eq('id', s.id))) return;
     S.slots = S.slots.filter((x) => x.id !== s.id);
     for (const k of [...S.topics.keys()]) if (k.startsWith(`${s.id}|`)) S.topics.delete(k);
-    saveCache();
+    for (const k of [...S.sx.keys()]) if (k.startsWith(`${s.id}|`)) S.sx.delete(k);
+    saveCache(); saveExamCache();
   }
 
   // ------------------------------------------------------------ řádky rozvrhu
@@ -441,10 +474,11 @@ export function initPriprava({ sb, state, toast, errText }) {
     const c = e.target.closest('.chip');
     if (c) { $('#prep-topic-form').topic.value = c.dataset.t; $('#prep-topic-form').topic.focus(); }
   });
+  $('#prep-topic-form').exam.addEventListener('change', (e) => { $('#prep-examnote-wrap').hidden = !e.target.checked; if (e.target.checked) $('#prep-topic-form').examnote.focus(); });
   $('#prep-topic-cancel').addEventListener('click', () => $('#prep-topic-dialog').close());
   async function submitTopic(alsoNext) {
     const text = $('#prep-topic-form').topic.value;
-    if (!await saveTopic(ctx.slot, wk(), text)) { $('#prep-topic-error').textContent = 'Uložení se nepodařilo.'; $('#prep-topic-error').hidden = false; return; }
+    if (!await saveTopic(ctx.slot, wk(), text) || !await saveSlotExam(ctx.slot, wk(), $('#prep-topic-form').exam.checked, $('#prep-topic-form').examnote.value)) { $('#prep-topic-error').textContent = 'Uložení se nepodařilo.'; $('#prep-topic-error').hidden = false; return; }
     if (alsoNext && text.trim()) {
       const nxt = wk(addDays(S.week, 7));
       if (!S.topics.get(key(ctx.slot.id, nxt)) || confirm('Na příští týden už je téma zapsané. Přepsat?')) await saveTopic(ctx.slot, nxt, text);
@@ -487,16 +521,26 @@ export function initPriprava({ sb, state, toast, errText }) {
   return {
     async render() {
       if (!state.user) return;
-      if (S.uid !== state.user.id) { S.uid = state.user.id; S.rows = []; S.slots = []; S.topics = new Map(); S.exams = new Map(); S.loaded = false; }
+      if (S.uid !== state.user.id) { S.uid = state.user.id; S.rows = []; S.slots = []; S.topics = new Map(); S.exams = new Map(); S.sx = new Map(); S.mslots = null; S.loaded = false; }
       paint();
       await load();
       paint();
     },
     // značky písemek pro Kalendář (jen čtení; data jsou soukromá, stejně jako Příprava)
     marks: {
-      get: (k) => (S.exams.has(k) ? S.exams.get(k) : null),
+      get(k) {
+        const parts = [];
+        if (S.exams.has(k)) parts.push(S.exams.get(k));
+        const slots = S.mslots || S.slots;
+        for (const [kk, note] of S.sx) {
+          const [sid, w] = kk.split('|');
+          const sl = slots.find((x) => x.id === sid);
+          if (sl && ymd(addDays(new Date(`${w}T12:00:00`), sl.dow - 1)) === k) parts.push(note ? `${sl.label} (${note})` : sl.label);
+        }
+        return parts.length ? parts.filter(Boolean).join(', ') : null;
+      },
       async load() { if (!state.user) return false; return loadExams(); },
     },
-    reset() { S.exams = new Map(); S.uid = null; S.rows = []; S.slots = []; S.topics = new Map(); S.loaded = false; },
+    reset() { S.exams = new Map(); S.sx = new Map(); S.mslots = null; S.uid = null; S.rows = []; S.slots = []; S.topics = new Map(); S.loaded = false; },
   };
 }
