@@ -505,7 +505,7 @@ function bindEvents() {
   $('#logout').addEventListener('click', async () => {
     await pushOnLogout();
     localStorage.removeItem(CACHE_KEY);
-    for (const k of Object.keys(localStorage)) if (k.startsWith('diar-prep-cache-')) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith('diar-prep-cache-') || k.startsWith('diar-prep-exams-')) localStorage.removeItem(k);
     await sb.auth.signOut();
   });
 
@@ -657,6 +657,7 @@ const cats = initCategories({ sb, state, toast, errText, refresh, repaint });
 const subs = initSubtasks({ sb, state, toast, errText, refresh, rerender: rerenderLists, toggleDone, cats });
 const cal = initCalendar({ sb, state, toast, errText, refresh, taskItemHtml, openTaskDialog, toggleDone });
 const prep = initPriprava({ sb, state, toast, errText });
+cal.setMarks(prep.marks);
 const proj = initProjects({ sb, state, toast, errText, refresh, openTaskDialog, cats });
 $('#credits').addEventListener('click', () => showView('shop'));
 sb.auth.onAuthStateChange((_event, session) => {

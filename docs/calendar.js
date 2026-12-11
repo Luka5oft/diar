@@ -57,6 +57,7 @@ export function overdueHtml(tasks, isOpen, taskItemHtml, readonly) {
 }
 
 export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml, openTaskDialog, toggleDone }) {
+  let marks = null;   // { get(den) → poznámka|null, load() } z Přípravy; jen označení písemek, nic dalšího
   const cal = { od: false, mode: 'month', cursor: startOfDay(new Date()), selected: ymd(new Date()) };
 
   // ------------------------------------------------------------ vložení do stránky
@@ -225,7 +226,7 @@ export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml,
     return `
       <section class="cal-day" data-day="${key}">
         <div class="cal-day-head">
-          <h3>${esc(fmtDayLong.format(d))}</h3>
+          <h3>${esc(fmtDayLong.format(d))}${marks?.get(key) != null ? ` <span class="cal-exam-tag">✎ písemka${marks.get(key) ? `: ${esc(marks.get(key))}` : ''}</span>` : ''}</h3>
           <button type="button" class="cal-add" data-day="${key}">+ Přidat</button>
         </div>
         <ul class="task-list">${rows || '<li class="empty">Nic naplánovaného.</li>'}</ul>
@@ -247,7 +248,7 @@ export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml,
       const list = map.get(k) ?? [];
       const cls = ['cal-cell', d.getMonth() !== first.getMonth() && 'other', k === todayKey && 'today', k === cal.selected && 'sel'].filter(Boolean).join(' ');
       cells += `<button type="button" class="${cls}" data-day="${k}" aria-label="${d.getDate()}. ${d.getMonth() + 1}., úkolů: ${list.length}">
-        <span class="n">${d.getDate()}</span><span class="dots">${dotsHtml(list)}</span></button>`;
+        <span class="n">${d.getDate()}</span><span class="dots">${dotsHtml(list)}</span>${marks?.get(k) != null ? '<span class="cal-exam" title="Písemka">✎</span>' : ''}</button>`;
     }
     box.innerHTML = `
       <div class="cal-grid cal-head">${DAYS.map((n) => `<span>${n}</span>`).join('')}</div>
@@ -272,6 +273,10 @@ export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml,
     const box = $('#cal-body');
     if (cal.mode === 'month') renderMonth(box); else renderWeek(box);
     $('#cal-overdue').innerHTML = overdueHtml(state.tasks.filter(passes), cal.od, taskItemHtml, false);
+    if (marks && !cal.marksLoaded) {      // značky písemek se načtou jednou na pozadí a pak se kalendář překreslí
+      cal.marksLoaded = true;
+      marks.load().then((ok) => { if (ok) render(); else cal.marksLoaded = false; });
+    }
   }
 
   // ------------------------------------------------------------ události
@@ -324,5 +329,6 @@ export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml,
   $('#cal-body').addEventListener('keydown', onTaskKey);
 
   syncRecurUi();
-  return { render, fillRecurrence, readRecurrence, askDelete, nextInfo };
+  const setMarks = (m) => { marks = m; };
+  return { render, setMarks, fillRecurrence, readRecurrence, askDelete, nextInfo };
 }

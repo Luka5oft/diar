@@ -28,6 +28,7 @@ function defaultWeek() {
 export function initPriprava({ sb, state, toast, errText }) {
   const S = {
     uid: null, rows: [], slots: [], topics: new Map(),   // topics: `${slotId}|${week}` → { id, topic }
+    exams: new Map(),   // 'YYYY-MM-DD' → poznámka (den označený jako písemka)
     week: defaultWeek(), day: Math.min(isoDow(new Date()), NDAYS), mode: 'week', offline: false, loaded: false,
   };
   const key = (slotId, wk) => `${slotId}|${wk}`;
@@ -76,6 +77,19 @@ export function initPriprava({ sb, state, toast, errText }) {
         <button type="button" id="prep-topic-next" class="link">Uložit i na příští týden</button>
       </form>
     </dialog>
+    <dialog id="prep-exam-dialog">
+      <form id="prep-exam-form" method="dialog">
+        <h2 id="prep-exam-title"></h2>
+        <label>Poznámka (nepovinná) <input name="note" maxlength="100" placeholder="např. M8A, zlomky" autocomplete="off"></label>
+        <p id="prep-exam-error" class="error" hidden></p>
+        <div class="row actions">
+          <button type="button" id="prep-exam-del" class="danger" hidden>Odznačit</button>
+          <span class="grow"></span>
+          <button type="button" id="prep-exam-cancel">Zrušit</button>
+          <button type="submit" class="primary">Označit</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="prep-slot-dialog">
       <form id="prep-slot-form" method="dialog">
         <h2 id="prep-slot-title"></h2>
@@ -96,11 +110,13 @@ export function initPriprava({ sb, state, toast, errText }) {
     S.uid = state.user.id;
     const from = wk(addDays(S.week, -7 * HISTORY_WEEKS));
     const to = wk(addDays(S.week, 7 * FUTURE_WEEKS));
+    const exP = loadExams();
     const [r, s, t] = await Promise.all([
       sb.from('prep_rows').select('id,label,sort').order('sort').order('created_at'),
       sb.from('prep_slots').select('id,row_id,dow,label'),
       sb.from('prep_topics').select('id,slot_id,week,topic').gte('week', from).lte('week', to).limit(5000),
     ]);
+    await exP;
     const err = r.error || s.error || t.error;
     if (err) {
       S.offline = true;
@@ -117,6 +133,18 @@ export function initPriprava({ sb, state, toast, errText }) {
     S.topics = new Map(t.data.map((x) => [key(x.slot_id, x.week), { id: x.id, topic: x.topic }]));
     saveCache();
   }
+  async function loadExams() {
+    S.uid = state.user.id;
+    const r = await sb.from('prep_exams').select('day,note').limit(2000);
+    if (r.error) {
+      if (!S.exams.size) { try { S.exams = new Map(JSON.parse(localStorage.getItem(examKey()) || '[]')); } catch { /* bez cache */ } }
+      return false;
+    }
+    S.exams = new Map(r.data.map((x) => [x.day, x.note]));
+    try { localStorage.setItem(examKey(), JSON.stringify([...S.exams])); } catch { /* plné úložiště */ }
+    return true;
+  }
+  const examKey = () => `diar-prep-exams-${S.uid}`;
   function saveCache() {
     try { localStorage.setItem(cacheKey(), JSON.stringify({ rows: S.rows, slots: S.slots, topics: [...S.topics] })); } catch { /* plné úložiště */ }
   }
@@ -145,7 +173,11 @@ export function initPriprava({ sb, state, toast, errText }) {
 
   function tableHtml() {
     const td = todayDow();
-    const head = Array.from({ length: NDAYS }, (_, i) => `<th scope="col" class="${td === i + 1 ? 'today' : ''}">${DAYS[i]} <small>${fmtDM(addDays(S.week, i))}</small></th>`).join('');
+    const head = Array.from({ length: NDAYS }, (_, i) => {
+      const k = ymd(addDays(S.week, i));
+      const ex = S.exams.has(k);
+      return `<th scope="col" class="${td === i + 1 ? 'today' : ''}${ex ? ' exam' : ''}"><button type="button" class="prep-dayhead" data-exam="${k}" aria-label="${ex ? 'Písemka, upravit' : 'Označit písemku'}">${DAYS[i]} <small>${fmtDM(addDays(S.week, i))}</small>${ex ? `<span class="prep-exam">✎ písemka${S.exams.get(k) ? `: ${esc(S.exams.get(k))}` : ''}</span>` : ''}</button></th>`;
+    }).join('');
     const body = rowsSorted().map((r) => `<tr><th scope="row">${esc(r.label)}</th>${
       Array.from({ length: NDAYS }, (_, i) => `<td class="${td === i + 1 ? 'today' : ''}">${cellHtml(r, i + 1)}</td>`).join('')}</tr>`).join('');
     return `<table class="prep-table"><thead><tr><td></td>${head}</tr></thead><tbody>${body}</tbody></table>`;
@@ -156,7 +188,10 @@ export function initPriprava({ sb, state, toast, errText }) {
     const chips = Array.from({ length: NDAYS }, (_, i) => `<button type="button" class="chip${S.day === i + 1 ? ' on' : ''}${td === i + 1 ? ' today' : ''}" data-day="${i + 1}">${DAYS[i]} <small>${fmtDM(addDays(S.week, i))}</small></button>`).join('');
     const rows = rowsSorted().filter((r) => S.mode === 'edit' || slotAt(r.id, S.day));
     const list = rows.map((r) => `<li><span class="prep-hour">${esc(r.label)}</span><div class="prep-cellwrap">${cellHtml(r, S.day)}</div></li>`).join('');
-    return `<div class="prep-daybar chips">${chips}</div>
+    const k = ymd(addDays(S.week, S.day - 1));
+    const ex = S.exams.has(k);
+    const exBtn = `<button type="button" class="prep-examline${ex ? ' on' : ''}" data-exam="${k}">${ex ? `✎ Písemka${S.exams.get(k) ? `: ${esc(S.exams.get(k))}` : ''}` : '＋ Označit písemku'}</button>`;
+    return `<div class="prep-daybar chips">${chips}</div>${exBtn}
       <ul class="prep-daylist">${list || '<li class="empty">V tento den není žádná hodina.</li>'}</ul>`;
   }
 
@@ -265,6 +300,37 @@ export function initPriprava({ sb, state, toast, errText }) {
     f.topic.focus();
   }
 
+  // ------------------------------------------------------------ dialog písemky
+  let examDay = null;
+  function openExam(k) {
+    examDay = k;
+    const d = new Date(`${k}T12:00:00`);
+    $('#prep-exam-title').textContent = `Písemka · ${DAYS[isoDow(d) - 1]} ${fmtDM(d)}`;
+    $('#prep-exam-form').note.value = S.exams.get(k) || '';
+    $('#prep-exam-del').hidden = !S.exams.has(k);
+    $('#prep-exam-form button.primary').textContent = S.exams.has(k) ? 'Uložit' : 'Označit';
+    $('#prep-exam-error').hidden = true;
+    $('#prep-exam-dialog').showModal();
+    $('#prep-exam-form').note.focus();
+  }
+  function examDone(ok) {
+    if (ok) { try { localStorage.setItem(examKey(), JSON.stringify([...S.exams])); } catch { /* plné */ } $('#prep-exam-dialog').close(); paint(); }
+    else { $('#prep-exam-error').textContent = 'Uložení se nepodařilo.'; $('#prep-exam-error').hidden = false; }
+  }
+  $('#prep-exam-cancel').addEventListener('click', () => $('#prep-exam-dialog').close());
+  $('#prep-exam-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const note = $('#prep-exam-form').note.value.trim();
+    const r = await run(sb.from('prep_exams').upsert({ day: examDay, note }, { onConflict: 'owner_id,day' }));
+    if (r) S.exams.set(examDay, note);
+    examDone(!!r);
+  });
+  $('#prep-exam-del').addEventListener('click', async () => {
+    const r = await run(sb.from('prep_exams').delete().eq('day', examDay));
+    if (r) S.exams.delete(examDay);
+    examDone(!!r);
+  });
+
   // ------------------------------------------------------------ dialog buňky rozvrhu
   const sctx = { row: null, dow: 0, slot: null };
   function openSlot(row, dow) {
@@ -331,6 +397,8 @@ export function initPriprava({ sb, state, toast, errText }) {
 
   $('#prep-body').addEventListener('click', async (e) => {
     const t = e.target;
+    const exb = t.closest('[data-exam]');
+    if (exb) { if (guard()) openExam(exb.dataset.exam); return; }
     const day = t.closest('[data-day]');
     if (day) { S.day = Number(day.dataset.day); paint(); return; }
     if (t.closest('#prep-setup')) { S.mode = 'edit'; paint(); return; }
@@ -419,11 +487,16 @@ export function initPriprava({ sb, state, toast, errText }) {
   return {
     async render() {
       if (!state.user) return;
-      if (S.uid !== state.user.id) { S.uid = state.user.id; S.rows = []; S.slots = []; S.topics = new Map(); S.loaded = false; }
+      if (S.uid !== state.user.id) { S.uid = state.user.id; S.rows = []; S.slots = []; S.topics = new Map(); S.exams = new Map(); S.loaded = false; }
       paint();
       await load();
       paint();
     },
-    reset() { S.uid = null; S.rows = []; S.slots = []; S.topics = new Map(); S.loaded = false; },
+    // značky písemek pro Kalendář (jen čtení; data jsou soukromá, stejně jako Příprava)
+    marks: {
+      get: (k) => (S.exams.has(k) ? S.exams.get(k) : null),
+      async load() { if (!state.user) return false; return loadExams(); },
+    },
+    reset() { S.exams = new Map(); S.uid = null; S.rows = []; S.slots = []; S.topics = new Map(); S.loaded = false; },
   };
 }

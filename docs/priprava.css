@@ -55,3 +55,11 @@
 .prep-daybar { flex-wrap: nowrap; gap: .25rem; }
 .prep-daybar .chip { flex: 1 1 0; min-width: 0; padding: .4rem .1rem; text-align: center; line-height: 1.2; }
 .prep-daybar .chip small { display: block; font-size: .72rem; }
+
+/* Písemky: ručně označený den */
+.prep-dayhead { all: unset; box-sizing: border-box; display: block; width: 100%; padding: .5rem .4rem; cursor: pointer; font: inherit; }
+.prep-dayhead:hover, .prep-dayhead:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.prep-table thead th.exam { background: color-mix(in srgb, var(--p2, var(--accent)) 14%, transparent); }
+.prep-exam { display: block; font-size: .78rem; font-weight: 400; color: var(--text); overflow-wrap: anywhere; }
+.prep-examline { display: block; width: 100%; margin: 0 0 .6rem; text-align: left; }
+.prep-examline.on { border-color: var(--accent); }
