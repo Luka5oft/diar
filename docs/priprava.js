@@ -25,11 +25,11 @@ function defaultWeek() {
   return mondayOf(isoDow(t) > NDAYS ? addDays(t, 8 - isoDow(t)) : t);   // o víkendu rovnou příští týden
 }
 
-export function initPriprava({ sb, state, toast, errText, refresh }) {
+export function initPriprava({ sb, state, toast, errText, refresh, cats }) {
   const S = {
     uid: null, rows: [], slots: [], topics: new Map(),   // topics: `${slotId}|${week}` → { id, topic }
     sxTask: new Map(),  // `${slotId}|${week}` → id úkolu založeného z písemky
-    tpl: [], tplLoaded: false,   // šablona podúkolů písemky
+    tpl: [], tplLoaded: false, lblCats: [], lblList: [], lblSel: null, lblNew: false,   // šablona podúkolů písemky
     sx: new Map(),      // `${slotId}|${week}` → poznámka (písemka na konkrétní hodině)
     exams: new Map(),   // 'YYYY-MM-DD' → poznámka (den označený jako písemka)
     week: defaultWeek(), day: Math.min(isoDow(new Date()), NDAYS), mode: 'week', offline: false, loaded: false,
@@ -238,13 +238,32 @@ export function initPriprava({ sb, state, toast, errText, refresh }) {
       <button type="button" data-tact="up" aria-label="Výš"${i === 0 ? ' disabled' : ''}>↑</button>
       <button type="button" data-tact="down" aria-label="Níž"${i === S.tpl.length - 1 ? ' disabled' : ''}>↓</button>
       <button type="button" data-tact="del" class="danger" aria-label="Smazat">✕</button></li>`).join('');
-    return `<section class="card prep-rows"><h3>✎ Písemky: co k nim patří</h3>
+    const optg = S.lblCats.map((c) => {
+      const ls = S.lblList.filter((l) => l.category_id === c.id);
+      return ls.length ? `<optgroup label="${esc(c.name)}">${ls.map((l) => `<option value="${l.id}"${S.lblSel === l.id ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</optgroup>` : '';
+    }).join('');
+    const lbl = S.tplLoaded ? `<section class="card prep-rows"><h3>Štítek písemek</h3>
+      <p class="muted small">Tento štítek dostanou všechny nově založené úkoly z písemek (a s ním i jeho kategorie). Už založené úkoly se nemění.</p>
+      <div class="row"><select id="prep-lbl" class="grow" aria-label="Štítek písemek"><option value="">Bez štítku</option>${optg}</select>
+      <button type="button" id="prep-lbl-newbtn">＋ Nový štítek</button></div>
+      ${S.lblNew ? (S.lblCats.length ? `<div class="row prep-lblnew"><input id="prep-lbl-name" class="grow" maxlength="30" placeholder="název, např. Písemka" autocomplete="off">
+        <select id="prep-lbl-cat" aria-label="Kategorie">${S.lblCats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+        <button type="button" id="prep-lbl-create" class="primary">Vytvořit</button></div>`
+        : '<p class="muted small">Štítek patří do kategorie. Nejdřív vytvoř kategorii v Nastavení.</p>') : ''}</section>` : '';
+    return `${lbl}<section class="card prep-rows"><h3>✎ Písemky: co k nim patří</h3>
       <p class="muted small">Když v hodině označíš písemku, založí se úkol „Písemka třída – téma“ s termínem v den písemky. Každý krok je podúkol a u každého si vybereš termín: „v den zadání“ (dnes, když písemku zadáváš) nebo „v den písemky“. Změna tady se týká jen písemek, které označíš potom; už založené úkoly se nemění.</p>
       ${S.tplLoaded ? `<ul class="prep-rowlist">${items || '<li class="muted">Šablona je prázdná, úkol vznikne bez podúkolů.</li>'}</ul>
       <div class="row"><input id="prep-tpl-new" class="grow" maxlength="200" placeholder="nový podúkol" autocomplete="off"><button type="button" id="prep-tpl-add">＋ Přidat</button></div>` : '<p class="muted">Načítám…</p>'}</section>`;
   }
   async function loadTpl() {
     await sb.rpc('prep_exam_template_seed');
+    const [cs, ls, st] = await Promise.all([
+      sb.from('task_categories').select('id,name').order('sort'),
+      sb.from('task_labels').select('id,category_id,name').order('sort'),
+      sb.from('prep_exam_settings').select('label_id').maybeSingle(),
+    ]);
+    S.lblCats = cs.data || []; S.lblList = ls.data || []; S.lblSel = st.data?.label_id || null;
+    if (S.lblSel && !S.lblList.some((l) => l.id === S.lblSel)) S.lblSel = null;
     const r = await sb.from('prep_exam_template').select('id,title,sort,when_kind').order('sort').order('created_at');
     if (r.error) { S.offline = true; toast('Šablonu se nepodařilo načíst.'); return; }
     S.tpl = r.data; S.tplLoaded = true;
@@ -474,6 +493,8 @@ export function initPriprava({ sb, state, toast, errText, refresh }) {
 
   $('#prep-body').addEventListener('click', async (e) => {
     const t = e.target;
+    if (t.closest('#prep-lbl-newbtn')) { S.lblNew = !S.lblNew; paint(); $('#prep-lbl-name')?.focus(); return; }
+    if (t.closest('#prep-lbl-create')) { if (guard()) await createLabel(); return; }
     if (t.closest('#prep-tpl-add')) { if (guard()) await tplAdd(); return; }
     const ta = t.closest('[data-tact]');
     if (ta) {
@@ -533,10 +554,29 @@ export function initPriprava({ sb, state, toast, errText, refresh }) {
     if (res.some((x) => x.error)) { toast('Pořadí se nepodařilo uložit.'); await loadTpl(); }
     paint();
   }
+  async function createLabel() {
+    const name = $('#prep-lbl-name').value.trim();
+    if (!name) return;
+    const r = await run(sb.from('task_labels').insert({ category_id: $('#prep-lbl-cat').value, name }).select('id,category_id,name').single());
+    if (!r) return;
+    const s = await sb.rpc('prep_exam_set_label', { p_label: r.data.id });
+    if (s.error) { toast(errText(s.error)); return; }
+    S.lblList.push(r.data); S.lblSel = r.data.id; S.lblNew = false;
+    cats?.load?.();
+    paint(); toast(`Štítek „${name}“ vytvořen a nastaven pro písemky.`);
+  }
   $('#prep-body').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'prep-tpl-new') { e.preventDefault(); if (guard()) tplAdd(); } });
 
   // přejmenování řádku (po opuštění pole)
   $('#prep-body').addEventListener('change', async (e) => {
+    if (e.target.id === 'prep-lbl') {
+      if (!guard()) { e.target.value = S.lblSel || ''; return; }
+      const v = e.target.value || null;
+      const r = await sb.rpc('prep_exam_set_label', { p_label: v });
+      if (r.error) { toast(errText(r.error)); e.target.value = S.lblSel || ''; return; }
+      S.lblSel = v; toast(v ? 'Štítek písemek nastaven.' : 'Písemky budou bez štítku.');
+      return;
+    }
     const sel = e.target.closest('.prep-tplwhen');
     if (sel) {
       const row = S.tpl.find((r) => r.id === sel.closest('li').dataset.id);
@@ -634,6 +674,6 @@ export function initPriprava({ sb, state, toast, errText, refresh }) {
       },
       async load() { if (!state.user) return false; return loadExams(); },
     },
-    reset() { S.exams = new Map(); S.sx = new Map(); S.sxTask = new Map(); S.tpl = []; S.tplLoaded = false; S.mslots = null; S.uid = null; S.rows = []; S.slots = []; S.topics = new Map(); S.loaded = false; },
+    reset() { S.exams = new Map(); S.sx = new Map(); S.sxTask = new Map(); S.tpl = []; S.tplLoaded = false; S.lblSel = null; S.lblNew = false; S.mslots = null; S.uid = null; S.rows = []; S.slots = []; S.topics = new Map(); S.loaded = false; },
   };
 }
