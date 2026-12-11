@@ -8,6 +8,14 @@ const $ = (sel, el = document) => el.querySelector(sel);
 const KEY_OPEN = 'diar-subs-open';
 const KEY_CACHE = 'diar-subs-cache';
 const MAX = 30;
+// Termín podúkolu je jen den (bez času), např. „po 14. 12.“. Prošlý termín u nehotového podúkolu je jen zvýrazněný, bez hlášení.
+const fmtDue = new Intl.DateTimeFormat('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' });
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export function dueHtml(s) {
+  if (!s.due_day) return '';
+  const late = !s.done && s.due_day < todayStr();
+  return `<span class="sub-due${late ? ' late' : ''}">${esc(fmtDue.format(new Date(`${s.due_day}T12:00:00`)))}</span>`;
+}
 
 const S = { map: new Map(), uid: null, open: new Set() };
 try { S.open = new Set(JSON.parse(localStorage.getItem(KEY_OPEN) || '[]')); } catch { /* nic */ }
@@ -47,8 +55,8 @@ export function subsHtml(t, { readonly = false } = {}) {
     ? `<button type="button" class="subs-toggle" data-task="${t.id}" aria-expanded="${open}"><span class="chev" aria-hidden="true">▸</span> Podúkoly ${done}/${total}</button>`
     : `<span class="subs-toggle ro">Podúkoly ${done}/${total}</span>`;
   const rows = (items || []).map((s) => (sup || readonly
-    ? `<li class="sub-row ro${s.done ? ' on' : ''}"><span class="sub-box" aria-hidden="true">${s.done ? '✓' : ''}</span><span class="sub-t">${esc(s.title)}</span></li>`
-    : `<li class="sub-row${s.done ? ' on' : ''}"><button type="button" class="sub-btn" data-sub="${s.id}" role="checkbox" aria-checked="${s.done}"><span class="sub-box" aria-hidden="true">${s.done ? '✓' : ''}</span><span class="sub-t">${esc(s.title)}</span></button></li>`)).join('');
+    ? `<li class="sub-row ro${s.done ? ' on' : ''}"><span class="sub-box" aria-hidden="true">${s.done ? '✓' : ''}</span><span class="sub-t">${esc(s.title)}</span>${dueHtml(s)}</li>`
+    : `<li class="sub-row${s.done ? ' on' : ''}"><button type="button" class="sub-btn" data-sub="${s.id}" role="checkbox" aria-checked="${s.done}"><span class="sub-box" aria-hidden="true">${s.done ? '✓' : ''}</span><span class="sub-t">${esc(s.title)}</span>${dueHtml(s)}</button></li>`)).join('');
   const finish = !sup && !readonly && t.status === 'open' && done === total
     ? `<button type="button" class="subs-finish primary" data-task="${t.id}">✓ Všechno odškrtnuto – dokončit úkol</button>` : '';
   return `<div class="subs${open ? ' open' : ''}" data-task="${t.id}">
@@ -87,7 +95,7 @@ export function initSubtasks({ sb, state, toast, errText, refresh, rerender, tog
     }
     const rows = [];
     for (let from = 0; from < 3000; from += 1000) {
-      const { data, error } = await sb.from('task_subtasks').select('id,task_id,title,done,sort').order('sort').range(from, from + 999);
+      const { data, error } = await sb.from('task_subtasks').select('id,task_id,title,done,sort,due_day').order('sort').range(from, from + 999);
       if (error) { console.warn('podúkoly', error); return; }          // SQL 13 chybí nebo offline: zůstane cache
       rows.push(...data);
       if (data.length < 1000) break;
@@ -153,6 +161,7 @@ export function initSubtasks({ sb, state, toast, errText, refresh, rerender, tog
       <li data-i="${i}">
         <button type="button" class="sub-box-btn${s.done ? ' on' : ''}" data-act="chk" role="checkbox" aria-checked="${s.done}" aria-label="Hotovo">${s.done ? '✓' : ''}</button>
         <input class="sub-title" value="${esc(s.title)}" maxlength="200" aria-label="Podúkol ${i + 1}">
+        <input type="date" class="sub-day" value="${s.due_day || ''}" aria-label="Termín podúkolu ${i + 1} (nepovinný)" title="Termín (nepovinný)">
         <button type="button" data-act="up" aria-label="Výš"${i === 0 ? ' disabled' : ''}>↑</button>
         <button type="button" data-act="down" aria-label="Níž"${i === form.length - 1 ? ' disabled' : ''}>↓</button>
         <button type="button" data-act="rm" aria-label="Odebrat">✕</button>
@@ -164,13 +173,13 @@ export function initSubtasks({ sb, state, toast, errText, refresh, rerender, tog
     for (const t of titles) {
       if (form.length >= MAX) { msg(`Nejvýš ${MAX} podúkolů u jednoho úkolu.`); break; }
       if (dedupe && form.some((x) => x.title.toLowerCase() === t.toLowerCase())) continue;
-      form.push({ title: t, done: false }); added++;
+      form.push({ title: t, done: false, due_day: null }); added++;
     }
     return added;
   }
   function fillDialog(task) {
-    form = (task ? (S.map.get(task.id) || []) : []).map((s) => ({ id: s.id, title: s.title, done: s.done }));
-    orig = new Map((task ? (S.map.get(task.id) || []) : []).map((s, i) => [s.id, { title: s.title, done: s.done, sort: i + 1 }]));
+    form = (task ? (S.map.get(task.id) || []) : []).map((s) => ({ id: s.id, title: s.title, done: s.done, due_day: s.due_day || null }));
+    orig = new Map((task ? (S.map.get(task.id) || []) : []).map((s, i) => [s.id, { title: s.title, done: s.done, sort: i + 1, due_day: s.due_day || null }]));
     removed = [];
     $('#sub-input').value = '';
     msg('');
@@ -190,6 +199,7 @@ export function initSubtasks({ sb, state, toast, errText, refresh, rerender, tog
   $('#sub-edit-list').addEventListener('input', (e) => {
     const li = e.target.closest('li[data-i]');
     if (li && e.target.classList.contains('sub-title')) form[Number(li.dataset.i)].title = e.target.value;
+    if (li && e.target.classList.contains('sub-day')) form[Number(li.dataset.i)].due_day = e.target.value || null;
   });
   $('#sub-edit-list').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]'); const li = e.target.closest('li[data-i]');
@@ -234,10 +244,10 @@ export function initSubtasks({ sb, state, toast, errText, refresh, rerender, tog
       const fresh = [];
       form.forEach((s, i) => {
         const sort = i + 1;
-        if (!s.id) { fresh.push({ task_id: taskId, title: s.title.slice(0, 200), done: s.done, sort }); return; }
+        if (!s.id) { fresh.push({ task_id: taskId, title: s.title.slice(0, 200), done: s.done, sort, due_day: s.due_day || null }); return; }
         const o = orig.get(s.id);
-        if (!o || o.title !== s.title || o.done !== s.done || o.sort !== sort) {
-          jobs.push(sb.from('task_subtasks').update({ title: s.title.slice(0, 200), done: s.done, sort }).eq('id', s.id));
+        if (!o || o.title !== s.title || o.done !== s.done || o.sort !== sort || (o.due_day || null) !== (s.due_day || null)) {
+          jobs.push(sb.from('task_subtasks').update({ title: s.title.slice(0, 200), done: s.done, sort, due_day: s.due_day || null }).eq('id', s.id));
         }
       });
       if (fresh.length) jobs.push(sb.from('task_subtasks').insert(fresh));

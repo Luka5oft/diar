@@ -61,9 +61,10 @@ function dueLabel(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   const diff = dayDiff(d);
-  if (diff === 0) return `dnes ${fmtTime.format(d)}`;
-  if (diff === 1) return `zítra ${fmtTime.format(d)}`;
-  return fmtDateTime.format(d);
+  const noTime = d.getHours() === 23 && d.getMinutes() === 59;      // úkol „na celý den“ (např. písemka z Přípravy)
+  if (diff === 0) return noTime ? 'dnes' : `dnes ${fmtTime.format(d)}`;
+  if (diff === 1) return noTime ? 'zítra' : `zítra ${fmtTime.format(d)}`;
+  return noTime ? new Intl.DateTimeFormat('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' }).format(d) : fmtDateTime.format(d);
 }
 
 // ISO → hodnota pro <input type="datetime-local"> v místním čase
@@ -656,7 +657,7 @@ const rerenderLists = () => { renderTasks(); if (state.view === 'calendar') cal.
 const cats = initCategories({ sb, state, toast, errText, refresh, repaint });
 const subs = initSubtasks({ sb, state, toast, errText, refresh, rerender: rerenderLists, toggleDone, cats });
 const cal = initCalendar({ sb, state, toast, errText, refresh, taskItemHtml, openTaskDialog, toggleDone });
-const prep = initPriprava({ sb, state, toast, errText });
+const prep = initPriprava({ sb, state, toast, errText, refresh });
 cal.setMarks(prep.marks);
 const proj = initProjects({ sb, state, toast, errText, refresh, openTaskDialog, cats });
 $('#credits').addEventListener('click', () => showView('shop'));

@@ -71,3 +71,7 @@
 .prep-dayhead:disabled:hover { background: none; }
 .prep-examcheck { display: flex; align-items: center; gap: .5rem; margin-top: .6rem; color: var(--text); }
 .prep-examcheck input { width: auto; margin: 0; }
+.tpl-mode .cal-bar, .tpl-mode #prep-today { display: none; }
+.prep-tpllabel { min-width: 0; }
+.prep-rowlist select { margin: 0; flex: 0 0 auto; width: auto; }
+.tpl-mode .prep-rowlist li { flex-wrap: wrap; }
