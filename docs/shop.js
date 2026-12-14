@@ -30,6 +30,72 @@ export function streakDays(tasks) {
 
 const tasksWord = (n) => `${n} ${n === 1 ? 'úkol' : n < 5 ? 'úkoly' : 'úkolů'}`;
 
+// ---- Osobní rekordy (jen proti sobě samé, nikdy žádné ztráty ani srovnání s někým jiným) ----
+const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const weekStart = (d) => { const x = dayStart(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };   // pondělí
+const monthKey = (d) => { const x = new Date(d); return x.getFullYear() * 12 + x.getMonth(); };
+const fmtDay = (t) => new Date(t).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' });
+const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+const maxOf = (m) => { let k = null, v = 0; for (const [a, b] of m) if (b >= v) { k = a; v = b; } return { k, v }; };   // při shodě vyhrává novější
+const nWord = (n) => `${n} ${n === 1 ? 'úkol' : n < 5 ? 'úkoly' : 'úkolů'}`;
+
+export function recordsHtml(tasks) {
+  const done = tasks.filter((t) => t.status === 'done' && t.done_at);
+  if (!done.length) return '<div class="rec-box"><h3>🏅 Moje rekordy</h3><p class="muted">Splň první úkol a rekordy se začnou zapisovat. Soutěžíš jen sama se sebou 🙂</p></div>';
+  const days = new Map(), weeks = new Map(), months = new Map();
+  for (const t of done) {
+    bump(days, dayStart(t.done_at).getTime());
+    bump(weeks, weekStart(t.done_at).getTime());
+    bump(months, monthKey(t.done_at));
+  }
+  const today = dayStart(Date.now()).getTime();
+  const wk = weekStart(Date.now()).getTime();
+  const lastWk = (() => { const d = new Date(wk); d.setDate(d.getDate() - 7); return d.getTime(); })();
+  const mk = monthKey(Date.now());
+  const cDay = days.get(today) || 0, cWeek = weeks.get(wk) || 0, pWeek = weeks.get(lastWk) || 0, cMonth = months.get(mk) || 0;
+  const bDay = maxOf(days), bWeek = maxOf(weeks), bMonth = maxOf(months);
+
+  // nejdelší série dnů v řadě
+  const sorted = [...days.keys()].sort((a, b) => a - b);
+  let longest = 0, run = 0, prev = null;
+  for (const d of sorted) {
+    const p = prev === null ? null : new Date(d); if (p) p.setDate(p.getDate() - 1);
+    run = p && p.getTime() === prev ? run + 1 : 1;
+    if (run > longest) longest = run;
+    prev = d;
+  }
+  const cur = streakDays(tasks);
+
+  const flag = (now, best) => (now > 0 && now >= best.v ? ' <span class="rec-new">🎉 nový rekord</span>' : '');
+  const cell = (label, now, best, when) => `<div class="rec-cell"><div class="rec-label">${label}</div>
+    <div class="rec-now"><b>${now}</b>${flag(now, best)}</div>
+    <div class="rec-best">rekord <b>${best.v}</b>${when ? ` <span class="muted">(${when})</span>` : ''}</div></div>`;
+
+  // výzva: překonat minulý týden (jen pozitivně, bez tlaku)
+  let goal;
+  if (pWeek === 0) goal = 'Každý týden je nová šance zapsat si rekord.';
+  else if (cWeek > pWeek) goal = `Tenhle týden už jsi předčila minulý (${nWord(pWeek)}). 👏`;
+  else if (cWeek === pWeek) goal = `Vyrovnala jsi minulý týden (${nWord(pWeek)}). Ještě jeden úkol a je překonaný.`;
+  else goal = `Minulý týden jsi splnila ${nWord(pWeek)}. Do vyrovnání ti chybí ${cWeek === 0 ? nWord(pWeek) : pWeek - cWeek}, kdykoli se ti bude chtít.`;
+
+  // posledních 8 týdnů
+  const list = [];
+  for (let i = 7; i >= 0; i--) { const d = new Date(wk); d.setDate(d.getDate() - 7 * i); list.push([d.getTime(), weeks.get(d.getTime()) || 0]); }
+  const top = Math.max(1, ...list.map((x) => x[1]));
+  const bars = list.map(([t, n]) => `<div class="rec-bar${t === wk ? ' cur' : ''}${n > 0 && n === bWeek.v ? ' best' : ''}" title="týden od ${fmtDay(t)}: ${nWord(n)}"><i style="height:${Math.max(4, Math.round(n / top * 100))}%"></i><span>${n}</span></div>`).join('');
+
+  return `<div class="rec-box"><h3>🏅 Moje rekordy</h3>
+    <p class="rec-goal">${goal}</p>
+    <div class="rec-grid">
+      ${cell('Dnes', cDay, bDay, bDay.k === today ? 'dnes' : fmtDay(bDay.k))}
+      ${cell('Tento týden', cWeek, bWeek, bWeek.k === wk ? 'tento' : 'od ' + fmtDay(bWeek.k))}
+      ${cell('Tento měsíc', cMonth, bMonth, '')}
+      <div class="rec-cell"><div class="rec-label">Série dnů</div><div class="rec-now"><b>${cur}</b>${cur > 0 && cur >= longest ? ' <span class="rec-new">🎉 nový rekord</span>' : ''}</div><div class="rec-best">nejdelší <b>${Math.max(longest, cur)}</b></div></div>
+    </div>
+    <div class="rec-weeks" aria-label="Posledních 8 týdnů">${bars}</div>
+    <p class="muted rec-note">Posledních 8 týdnů (poslední sloupec je tento). Rekordy se jen přidávají, horší týden nic neubírá.</p></div>`;
+}
+
 export function initShop(c) {
   ctx = c;
   $('#shop-content').addEventListener('click', async (e) => {
@@ -94,5 +160,6 @@ export async function renderShop() {
   box.innerHTML = `
     <div class="shop-head"><h2>Obchod</h2><div class="shop-balance">⭐ ${state.credits}</div></div>
     <p class="muted shop-streak">Za splněný úkol +10 ⭐${rw ? (rw.remaining > 0 ? `, dnes jich můžeš získat ještě <b>${rw.remaining}</b> ⭐` : ', dnešní limit už máš vybraný, zítra se zase počítá') : ''}. ${streak ? `🔥 Série: <b>${streak}</b> ${streak === 1 ? 'den' : streak < 5 ? 'dny' : 'dní'} v řadě.` : 'Splň dnes úkol a začni sérii 🔥'}</p>
+    ${recordsHtml(state.tasks)}
     <div class="shop-grid">${def}${items.map(card).join('')}</div>`;
 }
