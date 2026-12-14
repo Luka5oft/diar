@@ -1,5 +1,5 @@
 /* Skiny = sady CSS proměnných. Klíč odpovídá shop_items.data->>'key'.
-   Výchozí vzhled (bez skinu) je v style.css a je vždy světlý; tmavé jsou jen skiny night, cosmos, gold.
+   Výchozí vzhled (bez skinu) je v style.css a je vždy světlý; tmavé jsou jen skiny night, cosmos, gold, pine, aurora, cherry, diamond.
    Selektor [data-skin] funguje na <html> i na náhledech v obchodě. */
 [data-skin="night"]  { --bg:#10131a; --card:#1a1f2b; --text:#e6e9f2; --muted:#9aa3b8; --line:#2a3141; --accent:#5b9cff; --accent-text:#08101f; --p1:#ff6b6b; --p2:#ffb454; --p3:#4cc38a; color-scheme: dark; }
 [data-skin="forest"] { --bg:#eef5ec; --card:#fbfdfa; --text:#1c2a1f; --muted:#5f7564; --line:#d3e3d0; --accent:#2f7d4f; --accent-text:#fff; --p1:#c8452f; --p2:#d9902a; --p3:#2f7d4f; color-scheme: light; }
@@ -8,6 +8,15 @@
 [data-skin="sunset"] { --bg:#fff2e6; --card:#fffaf5; --text:#3a2118; --muted:#8a6552; --line:#f6dcc6; --accent:#e5622d; --accent-text:#fff; --p1:#c9302c; --p2:#e8a020; --p3:#6a8f3a; color-scheme: light; }
 [data-skin="cosmos"] { --bg:#0b0a1a; --card:#16142e; --text:#ece9ff; --muted:#9a96c8; --line:#2b2760; --accent:#c04bff; --accent-text:#12041f; --p1:#ff4d8d; --p2:#ffd23f; --p3:#3df5c1; color-scheme: dark; }
 [data-skin="gold"]   { --bg:#141210; --card:#1f1b16; --text:#f3ead8; --muted:#b0a38a; --line:#3a3226; --accent:#e0b04a; --accent-text:#1a1305; --p1:#e5654d; --p2:#e0b04a; --p3:#7fb77e; color-scheme: dark; }
+[data-skin="lavender"]{ --bg:#f3f0fb; --card:#fdfcff; --text:#25203a; --muted:#6f6890; --line:#dcd5f0; --accent:#7a5cd6; --accent-text:#fff; --p1:#d0435e; --p2:#d98f2b; --p3:#3f9a76; color-scheme: light; }
+[data-skin="lemon"]   { --bg:#fffbe6; --card:#fffef8; --text:#33300f; --muted:#7d7746; --line:#f0e8b4; --accent:#b8940a; --accent-text:#fff; --p1:#cf4a2f; --p2:#d98a1c; --p3:#5f9a3a; color-scheme: light; }
+[data-skin="peach"]   { --bg:#fff1ea; --card:#fffaf7; --text:#3b2219; --muted:#8c6a5c; --line:#f6d9cb; --accent:#e0735a; --accent-text:#fff; --p1:#c9372f; --p2:#e39a2d; --p3:#4f9c6e; color-scheme: light; }
+[data-skin="mist"]    { --bg:#eef1f4; --card:#fafbfc; --text:#1f2a33; --muted:#66737f; --line:#d9e0e6; --accent:#4d6f8f; --accent-text:#fff; --p1:#c4473f; --p2:#d08f2e; --p3:#3f9474; color-scheme: light; }
+[data-skin="paper"]   { --bg:#f5efe3; --card:#fcf9f2; --text:#2e261b; --muted:#7b6f5c; --line:#e5dcc6; --accent:#8a5a2b; --accent-text:#fff; --p1:#b83a2c; --p2:#c98a22; --p3:#5d8a45; color-scheme: light; }
+[data-skin="pine"]    { --bg:#0e1a15; --card:#16251e; --text:#e3f1e8; --muted:#8fae9c; --line:#243a2f; --accent:#4fcf8f; --accent-text:#05150d; --p1:#ff7a66; --p2:#f0c15a; --p3:#4fcf8f; color-scheme: dark; }
+[data-skin="aurora"]  { --bg:#0a1620; --card:#112432; --text:#e4f4f7; --muted:#8fb2bf; --line:#1f3b4d; --accent:#3de0c4; --accent-text:#04201a; --p1:#ff6f91; --p2:#ffd36b; --p3:#7df0a8; color-scheme: dark; }
+[data-skin="cherry"]  { --bg:#1a0d12; --card:#27141b; --text:#f7e6ec; --muted:#c09aa8; --line:#43212d; --accent:#ff5c85; --accent-text:#2a0612; --p1:#ff5c5c; --p2:#ffb25c; --p3:#7fd6a0; color-scheme: dark; }
+[data-skin="diamond"] { --bg:#0c1118; --card:#151c27; --text:#f0f6ff; --muted:#9fb0c6; --line:#27344a; --accent:#8ad8ff; --accent-text:#04141f; --p1:#ff7b8a; --p2:#ffd98a; --p3:#8af0c8; color-scheme: dark; }
 
 /* Obchod */
 .shop-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
