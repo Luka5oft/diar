@@ -1,4 +1,5 @@
-/* Základní vzhled – finální design řeší samostatná fáze. */
+/* Základní vzhled. Barvy jsou proměnné (přepisují je skiny v skins.css a tmavý režim dozoru).
+   Fáze 30: jemné stíny, měkčí rohy, zřetelný fokus, plus ve FAB kreslené v CSS (přesně uprostřed). */
 :root {
   --bg: #f6f4ff;
   --card: #ffffff;
@@ -11,13 +12,20 @@
   --p2: #f5a524;
   --p3: #3e9b6b;
   --danger: #c62828;
-  --radius: 14px;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow-sm: 0 1px 2px rgb(20 16 40 / .04), 0 2px 8px rgb(20 16 40 / .04);
+  --shadow-md: 0 4px 12px rgb(20 16 40 / .08), 0 12px 32px rgb(20 16 40 / .10);
+  --ring: color-mix(in srgb, var(--accent) 35%, transparent);
+  --soft: color-mix(in srgb, var(--accent) 10%, var(--card));
   color-scheme: light;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
-  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background: var(--bg);
   color: var(--text);
   padding-bottom: calc(72px + env(safe-area-inset-bottom));
@@ -25,18 +33,25 @@ body {
 }
 [hidden] { display: none !important; }
 h1, h2 { margin: 0 0 .5rem; }
-h1 { font-size: 1.3rem; }
-h2 { font-size: 1.1rem; }
+h1 { font-size: 1.3rem; letter-spacing: -.01em; }
+h2 { font-size: 1.1rem; letter-spacing: -.005em; }
 
 .topbar {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between;
   padding: calc(.75rem + env(safe-area-inset-top)) 1rem .75rem;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 .topbar h1 { margin: 0; }
-.credits { font-weight: 600; }
+.credits {
+  font-weight: 600;
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .25rem .7rem; border-radius: 999px;
+  background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
 
 .view { max-width: 640px; margin: 0 auto; padding: 1rem; }
 
@@ -46,6 +61,7 @@ h2 { font-size: 1.1rem; }
   border-radius: var(--radius);
   padding: 1rem;
   margin-bottom: 1rem;
+  box-shadow: var(--shadow-sm);
 }
 
 label { display: block; margin-bottom: .75rem; font-size: .9rem; color: var(--muted); }
@@ -54,10 +70,15 @@ input, textarea, select, button { font: inherit; color: inherit; }
 input:not([type=checkbox]):not([type=radio]), textarea, select {
   display: block; width: 100%; margin-top: .25rem;
   padding: .6rem .7rem;
-  border: 1px solid var(--line); border-radius: 10px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--bg);
   font-size: 16px; /* iOS nezoomuje */
+  transition: border-color .15s, box-shadow .15s;
 }
+input:not([type=checkbox]):not([type=radio]):focus, textarea:focus, select:focus {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring);
+}
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
 .row { display: flex; gap: .5rem; align-items: flex-end; flex-wrap: wrap; }
 .row > label { margin-bottom: .75rem; }
 .row .grow, .grow { flex: 1 1 auto; }
@@ -66,10 +87,20 @@ input:not([type=checkbox]):not([type=radio]), textarea, select {
 
 button {
   padding: .55rem 1rem;
-  border: 1px solid var(--line); border-radius: 10px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--card); cursor: pointer;
+  transition: background-color .15s, border-color .15s, box-shadow .15s, transform .1s;
 }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button:focus-visible, [role=button]:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+@media (hover: hover) {
+  button:not(.link):not(.primary):not(.fab):hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  button.primary:hover { filter: brightness(1.06); }
+}
+button:not(.link):active { transform: scale(.97); }
+button.primary {
+  background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 25%, transparent);
+}
 button.danger { color: var(--danger); }
 button.link { border: 0; background: none; color: var(--accent); padding: .5rem 0; }
 #logout { width: 100%; }
@@ -79,7 +110,7 @@ button.link { border: 0; background: none; color: var(--accent); padding: .5rem 
 .error { color: var(--danger); }
 .warn { color: var(--p1); }
 .empty { text-align: center; color: var(--muted); padding: 1rem 0; }
-.note { background: #fff4d6; color: #5c4400; padding: .6rem .8rem; border-radius: 10px; margin-bottom: 1rem; }
+.note { background: #fff4d6; color: #5c4400; padding: .6rem .8rem; border-radius: var(--radius-sm); margin-bottom: 1rem; }
 
 /* seznam úkolů */
 .task-list { list-style: none; margin: 0; padding: 0; }
@@ -87,14 +118,15 @@ button.link { border: 0; background: none; color: var(--accent); padding: .5rem 
   display: flex; gap: .75rem; align-items: flex-start;
   background: var(--card);
   border: 1px solid var(--line);
-  border-left: 5px solid var(--p2);
+  border-left: 4px solid var(--p2);
   border-radius: var(--radius);
-  padding: .75rem;
-  margin-bottom: .5rem;
+  padding: .8rem .85rem;
+  margin-bottom: .6rem;
+  box-shadow: var(--shadow-sm);
 }
 .task.p1 { border-left-color: var(--p1); }
 .task.p3 { border-left-color: var(--p3); }
-.task.overdue { background: color-mix(in srgb, var(--p1) 8%, var(--card)); }
+.task.overdue { background: color-mix(in srgb, var(--p1) 6%, var(--card)); }
 .task.is-done { opacity: .6; }
 .task.is-done .title { text-decoration: line-through; }
 .task .check {
@@ -104,55 +136,81 @@ button.link { border: 0; background: none; color: var(--accent); padding: .5rem 
   display: inline-flex; align-items: center; justify-content: center;
   font-size: .9rem; color: var(--accent);
   background: transparent;
+  border-color: color-mix(in srgb, var(--muted) 70%, var(--card));
 }
-.task.is-done .check { border-color: var(--accent); }
+@media (hover: hover) { button.check:hover { border-color: var(--accent); background: var(--soft); } }
+.task.is-done .check { border-color: var(--accent); background: var(--soft); }
 .task span.check { opacity: .45; }
 .task .body { flex: 1 1 auto; min-width: 0; cursor: pointer; }
 .task .title { font-weight: 600; overflow-wrap: anywhere; }
 .task .meta { display: flex; flex-wrap: wrap; gap: .4rem .6rem; font-size: .85rem; color: var(--muted); margin-top: .2rem; }
 .task .note-text { font-size: .9rem; color: var(--muted); margin-top: .3rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.badge { padding: 0 .45rem; border-radius: 999px; color: #fff; font-size: .75rem; line-height: 1.5; background: var(--p2); }
-.badge.p1 { background: var(--p1); }
-.badge.p3 { background: var(--p3); }
+/* priorita: tónovaný štítek místo syté barvy (klidnější, stejně čitelný) */
+.badge {
+  --b: var(--p2);
+  padding: 0 .5rem; border-radius: 999px; font-size: .75rem; font-weight: 600; line-height: 1.6;
+  background: color-mix(in srgb, var(--b) 16%, var(--card));
+  color: color-mix(in srgb, var(--b) 70%, var(--text));
+}
+.badge.p1 { --b: var(--p1); }
+.badge.p3 { --b: var(--p3); }
 
 .fab {
   position: fixed; z-index: 6;
   right: 1.2rem; bottom: calc(84px + env(safe-area-inset-bottom));
   width: 56px; height: 56px; border-radius: 50%;
-  font-size: 2rem; line-height: 1; padding: 0;
-  background: var(--accent); border: 0; color: var(--accent-text);
-  box-shadow: 0 4px 14px rgb(0 0 0 / .25);
+  padding: 0; border: 0;
+  font-size: 0; color: transparent;   /* znak „+“ v HTML zůstává pro čtečky, kreslí se níže */
+  background: var(--accent);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent), 0 2px 4px rgb(0 0 0 / .12);
 }
+/* Plus ze dvou proužků: nezávisí na fontu, proto je přesně uprostřed i na iPhonu. */
+.fab::before, .fab::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 22px; height: 2.5px; border-radius: 2px;
+  background: var(--accent-text);
+  transform: translate(-50%, -50%);
+}
+.fab::after { transform: translate(-50%, -50%) rotate(90deg); }
+.fab:active { transform: scale(.94); }
 
 /* spodní lišta */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
   display: flex; justify-content: center;
-  background: var(--card); border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom);
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  padding: .3rem .25rem env(safe-area-inset-bottom);
 }
 .tabbar button {
   flex: 1 1 0; max-width: 200px;
-  border: 0; border-radius: 0; background: none;
+  border: 0; border-radius: 12px; background: none;
   display: flex; flex-direction: column; align-items: center; gap: .1rem;
-  padding: .5rem 0; font-size: 1.2rem; color: var(--muted);
+  padding: .35rem 0 .4rem; margin: 0 .15rem .2rem; font-size: 1.2rem; color: var(--muted);
 }
 .tabbar button span { font-size: .75rem; }
-.tabbar button.active { color: var(--accent); }
+.tabbar button.active { color: var(--accent); background: var(--soft); }
+.tabbar button.active span { font-weight: 600; }
+.tabbar button:active { transform: none; }
 
 /* dialog */
 dialog {
   width: min(560px, calc(100vw - 1.5rem));
   max-height: calc(100dvh - 2rem);
-  border: 0; border-radius: var(--radius);
-  padding: 1rem;
+  border: 0; border-radius: 20px;
+  padding: 1.1rem;
   background: var(--card); color: var(--text);
+  box-shadow: var(--shadow-md);
 }
-dialog::backdrop { background: rgb(0 0 0 / .45); }
-fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 .75rem; padding: .5rem .75rem .75rem; }
+dialog[open] { animation: dlg-in .18s ease-out; }
+dialog::backdrop { background: rgb(15 12 30 / .38); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+fieldset { border: 1px solid var(--line); border-radius: var(--radius-sm); margin: 0 0 .75rem; padding: .5rem .75rem .75rem; }
 #remind-box.disabled { opacity: .4; pointer-events: none; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .5rem; }
-.chip { padding: .3rem .7rem; border-radius: 999px; font-size: .85rem; }
+.chip { padding: .3rem .75rem; border-radius: 999px; font-size: .85rem; }
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .time-list { list-style: none; padding: 0; margin: 0 0 .4rem; font-size: .9rem; }
 .actions { margin-top: .5rem; align-items: center; }
@@ -164,6 +222,14 @@ fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 .75re
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 20;
   bottom: calc(150px + env(safe-area-inset-bottom));
   background: var(--text); color: var(--bg);
-  padding: .6rem 1rem; border-radius: 999px; font-weight: 600;
+  padding: .6rem 1.1rem; border-radius: 999px; font-weight: 600;
+  box-shadow: var(--shadow-md);
+  animation: toast-in .2s ease-out;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+
+/* Bez animací pro ty, kdo je mají v systému vypnuté. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .credits { cursor: pointer; }

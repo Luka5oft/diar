@@ -16,7 +16,7 @@
 [data-cat="c9"] { --cat: var(--cat-c9); } [data-cat="c10"] { --cat: var(--cat-c10); }
 
 /* úkol v seznamu: pruh vpravo (vlevo zůstává priorita) */
-.task[data-cat] { box-shadow: inset -5px 0 0 var(--cat); }
+.task[data-cat] { box-shadow: inset -5px 0 0 var(--cat), var(--shadow-sm); }
 .pj[data-cat] { box-shadow: inset -5px 0 0 var(--cat); border-radius: 8px; }
 .cat-chip { display: inline-flex; align-items: center; gap: .3rem; color: var(--text); font-size: .8rem; line-height: 1.5; padding: 0 .5rem 0 .35rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); max-width: 100%; overflow-wrap: anywhere; }
 .cat-chip i, .cat-filter .chip i, .cat-dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--cat); flex: 0 0 auto; display: inline-block; }

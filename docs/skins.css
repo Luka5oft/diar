@@ -23,7 +23,7 @@
 .shop-balance { font-size: 1.3rem; font-weight: 700; }
 .shop-streak { margin: 0 0 .75rem; }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; }
-.shop-item { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem; display: flex; flex-direction: column; gap: .4rem; }
+.shop-item { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: .4rem; }
 .shop-item.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .shop-item h3 { margin: 0; font-size: 1rem; }
 .shop-item .desc { font-size: .8rem; color: var(--muted); flex: 1; }
@@ -39,7 +39,7 @@ html[data-theme="dark"] { --bg:#10131a; --card:#1a1f2b; --text:#e6e9f2; --muted:
 html[data-theme="dark"] .note { background: #3a3014; color: #f0dfa5; }
 
 /* Osobní rekordy v Obchodě */
-.rec-box { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem; margin: 0 0 1rem; }
+.rec-box { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem; box-shadow: var(--shadow-sm); margin: 0 0 1rem; }
 .rec-box h3 { margin: 0 0 .3rem; font-size: 1.05rem; }
 .rec-goal { margin: 0 0 .6rem; }
 .rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .5rem; margin-bottom: .7rem; }
