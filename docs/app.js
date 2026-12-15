@@ -348,6 +348,9 @@ function renderSettings() {
   pf.quiet.checked = !!state.profile?.quiet_push;
   pf.digest.checked = state.profile?.overdue_digest !== false;
   pf.snooze.value = String(state.profile?.snooze_min ?? 10);
+  pf.stale.checked = state.profile?.stale_digest !== false;
+  pf.mwd.value = (state.profile?.morning_weekday || '07:00').slice(0, 5);
+  pf.mwe.value = (state.profile?.morning_weekend || '10:00').slice(0, 5);
   renderPush(toast);
   cats.renderSettings();
   renderAccount();
@@ -601,7 +604,9 @@ function bindEvents() {
   $('#notif-prefs').addEventListener('change', async (e) => {
     const f = e.currentTarget;
     const { error } = await sb.from('profiles')
-      .update({ quiet_push: f.quiet.checked, snooze_min: Number(f.snooze.value), overdue_digest: f.digest.checked })
+      .update({ quiet_push: f.quiet.checked, snooze_min: Number(f.snooze.value), overdue_digest: f.digest.checked,
+        stale_digest: f.stale.checked,
+        morning_weekday: f.mwd.value, morning_weekend: f.mwe.value })
       .eq('id', state.user.id);
     toast(error ? errText(error) : 'Uloženo');
     await refresh();
