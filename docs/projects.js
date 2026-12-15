@@ -66,7 +66,10 @@ export function initProjects({ sb, state, toast, errText, refresh, openTaskDialo
   css.rel = 'stylesheet'; css.href = 'projects.css';
   document.head.append(css);
 
-  $('#offline-note').insertAdjacentHTML('afterend', '<section id="proj-sec" class="card proj" hidden></section>');
+  (document.querySelector('#tab-priprava') || document.querySelector('#tab-calendar') || document.querySelector('#tab-tasks'))
+    .insertAdjacentHTML('afterend', '<button data-view="projects" id="tab-projects">📌<span>Projekty</span></button>');
+  (document.querySelector('#view-priprava') || document.querySelector('#view-calendar') || document.querySelector('#view-tasks'))
+    .insertAdjacentHTML('afterend', '<main id="view-projects" class="view" hidden><section id="proj-sec" class="card proj" hidden></section></main>');
   document.body.insertAdjacentHTML('beforeend', `
     <dialog id="proj-dialog">
       <form id="proj-form" method="dialog">
@@ -188,7 +191,7 @@ export function initProjects({ sb, state, toast, errText, refresh, openTaskDialo
     });
     let total = 0, done = 0;
     for (const r of roots) { const s = stats(r, kids, taskOf); total += s.total; done += s.done; }
-    const collapsed = localStorage.getItem(KEY_SEC) === '0';
+    const collapsed = false;                       // v samostatné záložce se nesbaluje
     const loose = state.tasks.filter((t) => t.status === 'open' && !t.due_at && !t.recur_kind);
 
     sec.hidden = false;

@@ -137,6 +137,7 @@ function showView(name) {
   if (name === 'shop') renderShop();
   if (name === 'calendar') cal.render();
   if (name === 'priprava') prep.render();
+  if (name === 'projects') proj.render();
 }
 
 // Dozor bez vlastních úkolů: je dozorem a nikdo nesleduje jeho.
@@ -220,13 +221,14 @@ function renderAll() {
   $('#tab-tasks').hidden = sup;
   $('#tab-calendar').hidden = sup;
   $('#tab-priprava').hidden = sup;
+  $('#tab-projects').hidden = sup;
   $('#tab-shop').hidden = sup;
   $('#credits').hidden = sup;
   $('#theme-section').hidden = !sup;
   if (sup && state.profile?.theme) localStorage.setItem(THEME_KEY, state.profile.theme);
   applyTheme(sup);
   applySkin(sup ? null : state.profile?.skin);
-  if (sup && (state.view === 'tasks' || state.view === 'shop' || state.view === 'calendar')) { showView('supervise'); return; }
+  if (sup && (state.view === 'tasks' || state.view === 'shop' || state.view === 'calendar' || state.view === 'priprava' || state.view === 'projects')) { showView('supervise'); return; }
   renderTasks();
   proj.render();
   if (state.view === 'calendar') cal.render();
