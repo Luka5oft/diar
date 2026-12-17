@@ -1,5 +1,5 @@
 // Service worker – zvyš verzi při změně seznamu souborů.
-const CACHE = 'diar-v27';
+const CACHE = 'diar-v28';
 const SW_VERSION = 'v27';
 const DIAG = 'diar-diag';   // poslední push: pro diagnostiku čísla na ikoně (čte push.js)
 const SHELL = [

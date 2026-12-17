@@ -60,6 +60,17 @@ export function initCalendar({ sb, state, toast, errText, refresh, taskItemHtml,
   let marks = null;   // { get(den) → poznámka|null, load() } z Přípravy; jen označení písemek, nic dalšího
   const cal = { od: false, mode: 'month', cursor: startOfDay(new Date()), selected: ymd(new Date()) };
 
+  // Změna dne při otevřené aplikaci (návrat do popředí): vybraný den i kurzor zpět na dnešek.
+  let calDay = ymd(new Date());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    const now = ymd(new Date());
+    if (now === calDay) return;
+    calDay = now;
+    cal.cursor = startOfDay(new Date()); cal.selected = now;
+    if (typeof render === 'function') render();
+  });
+
   // ------------------------------------------------------------ vložení do stránky
   const css = document.createElement('link');
   css.rel = 'stylesheet'; css.href = 'calendar.css';

@@ -8,7 +8,9 @@ import { overdueHtml, projectNext, DAYS, fmtMonth, fmtDayLong, fmtShort, fmtTime
 const KEY = 'diar-supcal';
 const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } })();
 function loadState(owner) {
-  const m = mem[owner];
+  let m = mem[owner];
+  // Nový den → vybraný den i kurzor zpět na dnešek (režim Seznam/Měsíc/Týden se zachová).
+  if (m && m.day !== ymd(new Date())) m = { mode: m.mode };
   const ok = (v) => (v && !Number.isNaN(new Date(`${v}T00:00:00`).getTime()));
   return {
     mode: ['list', 'month', 'week'].includes(m?.mode) ? m.mode : 'list',
@@ -17,7 +19,7 @@ function loadState(owner) {
   };
 }
 function saveState(owner, st) {
-  mem[owner] = { mode: st.mode, cursor: ymd(st.cursor), selected: st.selected };
+  mem[owner] = { mode: st.mode, cursor: ymd(st.cursor), selected: st.selected, day: ymd(new Date()) };
   try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* nic */ }
 }
 
