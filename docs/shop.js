@@ -159,7 +159,7 @@ export async function renderShop() {
 
   box.innerHTML = `
     <div class="shop-head"><h2>Obchod</h2><div class="shop-balance">⭐ ${state.credits}</div></div>
-    <p class="muted shop-streak">Za splněný úkol +10 ⭐${rw ? (rw.remaining > 0 ? `, dnes jich můžeš získat ještě <b>${rw.remaining}</b> ⭐` : ', dnešní limit už máš vybraný, zítra se zase počítá') : ''}. ${streak ? `🔥 Série: <b>${streak}</b> ${streak === 1 ? 'den' : streak < 5 ? 'dny' : 'dní'} v řadě.` : 'Splň dnes úkol a začni sérii 🔥'}</p>
+    <p class="muted shop-streak">Za splněný úkol +10 ⭐${rw && rw.remaining != null ? (rw.remaining > 0 ? `, dnes jich můžeš získat ještě <b>${rw.remaining}</b> ⭐` : ', dnešní limit už máš vybraný, zítra se zase počítá') : ''}. ${streak ? `🔥 Série: <b>${streak}</b> ${streak === 1 ? 'den' : streak < 5 ? 'dny' : 'dní'} v řadě.` : 'Splň dnes úkol a začni sérii 🔥'}</p>
     ${recordsHtml(state.tasks)}
     <div class="shop-grid">${def}${items.map(card).join('')}</div>`;
 }
